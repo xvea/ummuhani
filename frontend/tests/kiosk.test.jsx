@@ -36,20 +36,21 @@ describe('Kiosk 1 - Pilih jenis pasien', () => {
 })
 
 describe('Kiosk 2 - Pilih poliklinik', () => {
+  // Data dari Backend sudah berurutan: Buka dulu, lalu urutan Admin (Poli Umum = 1, Poli Anak = 2).
   const daftarPoli = [
-    { kode_poli: 'GIGI', poli: 'Poli Gigi', aktifonline: 0, deskripsi: 'Poliklinik gigi' },
-    { kode_poli: 'UMUM', poli: 'Poli Umum', aktifonline: 1, deskripsi: 'Poliklinik umum' },
-    { kode_poli: 'ANAK', poli: 'Poli Anak', aktifonline: 1, deskripsi: 'Poliklinik anak' },
+    { kode_poli: 'UMUM', poli: 'Poli Umum', aktifonline: 1, urutan: 1, deskripsi: 'Poliklinik umum' },
+    { kode_poli: 'ANAK', poli: 'Poli Anak', aktifonline: 1, urutan: 2, deskripsi: 'Poliklinik anak' },
+    { kode_poli: 'GIGI', poli: 'Poli Gigi', aktifonline: 0, urutan: 3, deskripsi: 'Poliklinik gigi' },
   ]
 
-  it('menampilkan poli dari backend dengan poli buka di atas poli tutup', async () => {
+  it('menampilkan poli sesuai urutan dari backend tanpa diurutkan ulang menurut nama', async () => {
     api.get.mockResolvedValue({ data: { success: true, data: daftarPoli } })
     render(<KioskPilihPoliPage />)
 
     await waitFor(() => expect(screen.getByText('Poli Gigi')).toBeTruthy())
 
     const urutan = screen.getAllByText(/^Poli (Anak|Umum|Gigi)$/).map((el) => el.textContent)
-    expect(urutan).toEqual(['Poli Anak', 'Poli Umum', 'Poli Gigi'])
+    expect(urutan).toEqual(['Poli Umum', 'Poli Anak', 'Poli Gigi'])
     expect(screen.getAllByText('BUKA')).toHaveLength(2)
     expect(screen.getAllByText('TUTUP')).toHaveLength(1)
     expect(screen.getByText(/LOKET BUKA: 2 POLI/)).toBeTruthy()
