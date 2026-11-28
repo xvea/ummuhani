@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
 import LoginPage from '@/app/login/page'
@@ -151,6 +151,73 @@ describe('Login: ingat perangkat loket', () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalled())
     expect(window.localStorage.getItem('perangkat_loket')).toBeNull()
+  })
+})
+
+describe('Login: tampilan', () => {
+  it('kepala halaman hanya logo, Rumah Sakit Umum, dan portal masuk (tanpa tulisan SISTEM ANTRIAN)', () => {
+    render(<LoginPage />)
+    expect(screen.queryByText('SISTEM ANTRIAN')).toBeNull()
+    expect(screen.getByText('Rumah Sakit Umum')).toBeTruthy()
+    expect(screen.getByText(/Portal Masuk Petugas Loket/)).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Masuk untuk Memulai Sesi Anda')
+  })
+
+  it('Lupa Password? tampak bisa ditekan saat kursor diarahkan', () => {
+    render(<LoginPage />)
+    const tombol = screen.getByText('Lupa Password?')
+    expect(tombol.className).toContain('cursor-pointer')
+    expect(tombol.className).toContain('hover:underline')
+  })
+})
+
+describe('Login: pesan hilang otomatis', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('pesan Login Gagal muncul dengan animasi dan hilang sendiri setelah 6 detik', async () => {
+    vi.useFakeTimers()
+    api.post.mockRejectedValue({ response: { status: 401, data: { message: 'Login Gagal' } } })
+    render(<LoginPage />)
+    fireEvent.change(screen.getByPlaceholderText('Masukkan Username / NIP'), { target: { value: 'admin' } })
+    fireEvent.change(screen.getByPlaceholderText('Masukkan Password'), { target: { value: 'salah' } })
+    // act async: menunggu jawaban login dan menjalankan efek (timer pesan) sebelum waktu dimajukan.
+    await act(async () => {
+      fireEvent.click(screen.getByText('Sign In'))
+    })
+    expect(screen.getByRole('alert').className).toContain('animate-pesan-masuk')
+
+    act(() => vi.advanceTimersByTime(5999))
+    expect(screen.getByRole('alert').className).toContain('animate-pesan-masuk')
+    act(() => vi.advanceTimersByTime(1))
+    expect(screen.getByRole('alert').className).toContain('animate-pesan-keluar')
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('petunjuk Lupa Password hilang sendiri setelah 8 detik', () => {
+    vi.useFakeTimers()
+    render(<LoginPage />)
+    fireEvent.click(screen.getByText('Lupa Password?'))
+    expect(screen.getByRole('note').className).toContain('animate-pesan-masuk')
+
+    act(() => vi.advanceTimersByTime(8000))
+    expect(screen.getByRole('note').className).toContain('animate-pesan-keluar')
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+
+  it('login gagal kedua kali menampilkan pesan lagi', async () => {
+    api.post.mockRejectedValue({ response: { status: 401, data: { message: 'Login Gagal' } } })
+    render(<LoginPage />)
+    isiForm('admin', 'salah')
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
+    fireEvent.click(screen.getByLabelText('Tutup pesan'))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+
+    fireEvent.click(screen.getByText('Sign In'))
+    await waitFor(() => expect(screen.getByRole('alert').className).toContain('animate-pesan-masuk'))
   })
 })
 
