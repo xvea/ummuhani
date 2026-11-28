@@ -17,3 +17,46 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+
+/* Animasi kotak pesan (komponen PesanSementara): muncul dari atas, hilang ke atas. */
+@theme {
+  --animate-pesan-masuk: pesan-masuk 250ms ease-out both;
+  --animate-pesan-keluar: pesan-keluar 250ms ease-in both;
+
+  @keyframes pesan-masuk {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes pesan-keluar {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pesan-masuk,
+  .animate-pesan-keluar {
+    animation: none;
+  }
+}
+
+/* Tailwind 4 mengembalikan kursor tombol ke default; tombol yang bisa ditekan memakai kursor tangan. */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}

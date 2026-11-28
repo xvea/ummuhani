@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import PesanSementara from '@/components/PesanSementara'
 import api from '@/lib/api'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
@@ -58,6 +59,9 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(null)
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  // Bertambah setiap ada error baru, agar pesan yang sama tetap muncul ulang dengan animasi.
+  const [errorKe, setErrorKe] = useState(0)
+  const [keteranganDitutup, setKeteranganDitutup] = useState(false)
   const [infoLupa, setInfoLupa] = useState(false)
   const [statusServer, setStatusServer] = useState('memeriksa')
 
@@ -100,6 +104,7 @@ export default function LoginPage() {
       router.replace(DASHBOARD[user.grupuser])
     } catch (err) {
       setErrorMessage(pesanLoginGagal(err))
+      setErrorKe((n) => n + 1)
       setLoading(false)
     }
   }
@@ -109,13 +114,12 @@ export default function LoginPage() {
       <div className="mb-6 flex flex-col items-center text-center">
         <img src="/logo.svg" alt="Logo RS Ummu Hani" height={75} width={100} />
         <span className="text-xs font-semibold tracking-widest text-emerald-800 uppercase">Rumah Sakit Umum</span>
-        <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-800">SISTEM ANTRIAN</h1>
-        <p className="text-xs font-medium text-slate-500">Portal Masuk Petugas Loket &amp; Administrator</p>
+        <p className="mt-1 text-xs font-medium text-slate-500">Portal Masuk Petugas Loket &amp; Administrator</p>
       </div>
 
       <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-8 shadow-xl shadow-slate-200/50">
         <div className="mb-6 text-center">
-          <h2 className="text-lg font-bold text-slate-800">Masuk untuk Memulai Sesi Anda</h2>
+          <h1 className="text-lg font-bold text-slate-800">Masuk untuk Memulai Sesi Anda</h1>
           <p className="mt-0.5 text-xs text-slate-400">Gunakan identitas dinas yang terdaftar pada SIMRS</p>
         </div>
 
@@ -156,10 +160,14 @@ export default function LoginPage() {
           </button>
         </div>
 
-        {keterangan && !errorMessage && (
-          <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">
+        {keterangan && !keteranganDitutup && !errorMessage && (
+          <PesanSementara
+            durasi={8000}
+            onTutup={() => setKeteranganDitutup(true)}
+            className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800"
+          >
             {keterangan}
-          </div>
+          </PesanSementara>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -196,7 +204,8 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setInfoLupa((v) => !v)}
-                className="text-[11px] font-medium text-emerald-600 hover:text-emerald-700"
+                aria-expanded={infoLupa}
+                className="cursor-pointer rounded text-[11px] font-medium text-emerald-600 underline-offset-2 transition-colors hover:text-emerald-800 hover:underline focus-visible:underline focus-visible:outline-none"
               >
                 Lupa Password?
               </button>
@@ -225,9 +234,14 @@ export default function LoginPage() {
           </div>
 
           {infoLupa && (
-            <p role="note" className="rounded-lg border border-emerald-100 bg-emerald-50 p-2.5 text-[11px] leading-relaxed text-emerald-800">
+            <PesanSementara
+              role="note"
+              durasi={8000}
+              onTutup={() => setInfoLupa(false)}
+              className="rounded-lg border border-emerald-100 bg-emerald-50 p-2.5 text-[11px] leading-relaxed text-emerald-800"
+            >
               Hubungi Administrator untuk mengatur ulang password Anda. Admin dapat mengganti password di menu Manajemen Pegawai.
-            </p>
+            </PesanSementara>
           )}
 
           <div className="flex items-center justify-between pt-1">
@@ -261,32 +275,36 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Error Alert Box */}
         {errorMessage && (
-          <div role="alert" className="animate-in fade-in mt-5 flex items-start gap-2.5 rounded-xl border border-red-200/80 bg-red-50/90 p-3.5 text-red-700 duration-200">
-            <svg className="mt-0.5 h-4 w-4 shrink-0 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            <div className="flex-1">
-              <span className="block text-xs font-bold text-red-800">Login Gagal:</span>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-red-600">{errorMessage}</p>
-            </div>
-            <button
-              type="button"
-              aria-label="Tutup pesan"
-              onClick={() => setErrorMessage('')}
-              className="p-0.5 text-red-400 hover:text-red-600"
-            >
-              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
+          <PesanSementara
+            key={errorKe}
+            role="alert"
+            durasi={6000}
+            onTutup={() => setErrorMessage('')}
+            className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-200/80 bg-red-50/90 p-3.5 text-red-700"
+          >
+            {(tutup) => (
+              <>
+                <svg className="mt-0.5 h-4 w-4 shrink-0 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+                <div className="flex-1">
+                  <span className="block text-xs font-bold text-red-800">Login Gagal:</span>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-red-600">{errorMessage}</p>
+                </div>
+                <button type="button" aria-label="Tutup pesan" onClick={tutup} className="p-0.5 text-red-400 hover:text-red-600">
+                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </>
+            )}
+          </PesanSementara>
         )}
 
         <div className="mt-6 flex items-center border-t border-slate-100 pt-4 text-[11px] text-slate-500">
