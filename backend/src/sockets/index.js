@@ -5,7 +5,9 @@ export class SocketManager {
   constructor(httpServer) {
     this.io = new Server(httpServer, {
       cors: { origin: env.corsOrigins, credentials: true },
-      serveClient: true
+      serveClient: true,
+      // Menerima /socket.io maupun /socket.io/ karena proxy Next.js membuang garis miring di akhir alamat.
+      addTrailingSlash: false
     });
 
     this.io.on('connection', (socket) => {

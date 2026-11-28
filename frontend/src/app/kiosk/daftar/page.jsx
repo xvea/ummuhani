@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
-import axios from 'axios'
+import api from '@/lib/api'
 import { Suspense, useEffect, useState } from 'react'
 
 function getPoliIcon(namaPoli = '', isOpen = true) {
@@ -141,7 +141,7 @@ function PilihPoliContent() {
     const fetchAllPoli = async () => {
       setLoading(true)
       try {
-        const res = await axios.get('http://localhost:3001/api/poli')
+        const res = await api.get('/poli')
         const rawData = res.data?.data || res.data || []
 
         const sorted = [...rawData].sort((a, b) => {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import axios from 'axios'
 import { describe, expect, it, vi } from 'vitest'
+import api from '@/lib/api'
 import LoginPage from '@/app/login/page'
 
 const push = vi.fn()
@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
 }))
 
-vi.mock('axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('@/lib/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 
 function isiForm(username, password) {
   fireEvent.change(screen.getByPlaceholderText('Masukkan Username / NIP'), { target: { value: username } })
@@ -25,7 +25,7 @@ describe('Halaman Login (FR-01)', () => {
   })
 
   it('kredensial salah menampilkan "Login Gagal" dan tetap di halaman login', async () => {
-    axios.post.mockRejectedValue({ response: { data: { success: false, message: 'Login Gagal' } } })
+    api.post.mockRejectedValue({ response: { data: { success: false, message: 'Login Gagal' } } })
     render(<LoginPage />)
 
     isiForm('admin', 'salah')
@@ -35,7 +35,7 @@ describe('Halaman Login (FR-01)', () => {
   })
 
   it('admin yang login lewat tab Administrator diarahkan ke dashboard admin', async () => {
-    axios.post.mockResolvedValue({
+    api.post.mockResolvedValue({
       data: { success: true, data: { token: 'token-uji', user: { login: 'admin', grupuser: 'admin' } } },
     })
     render(<LoginPage />)
@@ -47,7 +47,7 @@ describe('Halaman Login (FR-01)', () => {
   })
 
   it('akun admin yang login lewat tab Petugas Loket ditolak', async () => {
-    axios.post.mockResolvedValue({
+    api.post.mockResolvedValue({
       data: { success: true, data: { token: 'token-uji', user: { login: 'admin', grupuser: 'admin' } } },
     })
     render(<LoginPage />)
