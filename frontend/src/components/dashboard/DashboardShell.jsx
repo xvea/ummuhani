@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import api from '@/lib/api'
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { formatLoket, MENU, menuAktif } from './menu'
@@ -68,7 +68,6 @@ function JamWib() {
 }
 
 export default function DashboardShell({ role, children }) {
-  const router = useRouter()
   const pathname = usePathname()
   const menu = MENU[role]
   const [user, setUser] = useState(null)
@@ -93,7 +92,9 @@ export default function DashboardShell({ role, children }) {
     } catch {
       // Tetap keluar: cookie sesi dihapus Backend, atau sesi memang sudah tidak berlaku.
     }
-    router.replace('/login')
+    // Muat ulang penuh (bukan router.replace): semua data dan isian halaman di browser ikut terhapus,
+    // sehingga pengguna berikutnya di komputer ini tidak melihat sisa sesi sebelumnya.
+    window.location.replace('/login')
   }
 
   const loket = role === 'petugas' ? formatLoket(user?.loket) : null

@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import PesanSementara from '@/components/PesanSementara'
 import api from '@/lib/api'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 
 // Data "Ingat perangkat loket ini": username dan nomor loket terakhir di komputer ini (tanpa password/token).
 const KUNCI_INGAT = 'perangkat_loket'
@@ -79,6 +79,18 @@ export default function LoginPage() {
     }
   }, [])
 
+  // Next.js 16 menyembunyikan halaman dengan <Activity> saat berpindah (bukan membuangnya), sehingga state
+  // ikut kembali ketika /login dibuka lagi (setelah login, Keluar Sistem, atau tombol Back). Saat halaman
+  // disembunyikan, kembalikan tombol Sign In, kosongkan password, dan hapus pesan lama.
+  useLayoutEffect(() => {
+    return () => {
+      setLoading(false)
+      setPassword('')
+      setErrorMessage('')
+      setInfoLupa(false)
+    }
+  }, [])
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setErrorMessage('')
@@ -101,6 +113,7 @@ export default function LoginPage() {
         // Penyimpanan browser tidak tersedia; login tetap berjalan.
       }
 
+      setPassword('')
       router.replace(DASHBOARD[user.grupuser])
     } catch (err) {
       setErrorMessage(pesanLoginGagal(err))
