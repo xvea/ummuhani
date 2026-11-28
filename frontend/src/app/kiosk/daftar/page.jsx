@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter, useSearchParams } from 'next/navigation'
-import axios from 'axios'
+import api from '@/lib/api'
 import { Suspense, useEffect, useState } from 'react'
 
 function getPoliIcon(namaPoli = '', isOpen = true) {
@@ -141,17 +141,11 @@ function PilihPoliContent() {
     const fetchAllPoli = async () => {
       setLoading(true)
       try {
-        const res = await axios.get('http://localhost:3001/api/poli')
+        const res = await api.get('/poli')
         const rawData = res.data?.data || res.data || []
 
-        const sorted = [...rawData].sort((a, b) => {
-          const openA = a.aktifonline === 1 || a.aktifonline === true ? 1 : 0
-          const openB = b.aktifonline === 1 || b.aktifonline === true ? 1 : 0
-          if (openB !== openA) return openB - openA
-          return (a.poli || '').localeCompare(b.poli || '')
-        })
-
-        setPoliList(sorted)
+        // Urutan sudah ditentukan Backend: poli Buka dulu, lalu urutan dari Admin, lalu nama.
+        setPoliList(Array.isArray(rawData) ? rawData : [])
       } catch (err) {
         console.error('Gagal mengambil daftar poliklinik:', err)
       } finally {

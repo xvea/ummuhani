@@ -8,6 +8,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test",
+    "test:db": "node scripts/run-db-tests.js",
     "test:syntax": "node scripts/check-syntax.js",
     "prisma:generate": "prisma generate",
     "prisma:format": "prisma format",
@@ -15,10 +16,8 @@
     "prisma:pull": "prisma db pull",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
-    "db:objects": "node scripts/apply-db-objects.js",
     "db:seed": "node scripts/seed.js",
-    "admin:create": "node scripts/create-admin.js",
-    "postman:info": "node -e \"console.log('Import postman/RS-Ummu-Hani-Backend.postman_collection.json in Postman')\""
+    "admin:create": "node scripts/create-admin.js"
   },
   "dependencies": {
     "@prisma/client": "^6.16.2",
@@ -30,7 +29,8 @@
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
-    "prisma": "^6.16.2"
+    "prisma": "^6.16.2",
+    "supertest": "^7.3.2"
   },
   "packageManager": "pnpm@10.15.0",
   "engines": {

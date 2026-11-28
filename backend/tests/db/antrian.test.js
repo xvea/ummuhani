@@ -1,0 +1,134 @@
+import { test, beforeEach, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { skipDb, resetDatabase, buatPoli, buatPetugas, prisma } from '../helpers/database.js';
+import { createQueue, callNext, recall, skip, finish } from '../../src/services/queue.service.js';
+import { getReport } from '../../src/services/report.service.js';
+import { jakartaDateString } from '../../src/utils/date.js';
+
+const admin = { login: 'admin.tes', grupuser: 'admin' };
+
+beforeEach(async () => {
+  if (skipDb) return;
+  await resetDatabase();
+  await prisma.user.create({ data: { login: admin.login, password: 'x', grupuser: 'admin', namalengkap: 'Admin Tes' } });
+});
+after(async () => { await prisma.$disconnect(); });
+
+test('ambil tiket menghasilkan nomor A-001, kodebooking, dan task1', { skip: skipDb }, async () => {
+  await buatPoli();
+  const tiket = await createQueue({ poliCode: 'umum', jenisantrian: 'BPJS' });
+  const tanggal = jakartaDateString().replaceAll('-', '');
+  assert.equal(tiket.tiketreg, 'A-001');
+  assert.equal(tiket.nomor_tiket, 'A-001');
+  assert.equal(tiket.kodebooking, `${tanggal}-A-001`);
+  assert.equal(tiket.status_pendaftaran, 'waiting');
+  assert.ok(tiket.task.task1 instanceof Date);
+  assert.equal(tiket.task.task2, null);
+
+  const kedua = await createQueue({ poliCode: 'UMUM' });
+  assert.equal(kedua.tiketreg, 'A-002');
+});
+
+test('nomor tiket dihitung terpisah untuk setiap poli', { skip: skipDb }, async () => {
+  await buatPoli();
+  await buatPoli({ kode_poli: 'ANAK', poli: 'Poli Anak', huruf_antrian: 'B', urutan: 2 });
+  await createQueue({ poliCode: 'UMUM' });
+  await createQueue({ poliCode: 'UMUM' });
+  const anak = await createQueue({ poliCode: 'ANAK' });
+  assert.equal(anak.tiketreg, 'B-001');
+});
+
+test('poli tutup menolak tiket dan tidak menyimpan data', { skip: skipDb }, async () => {
+  await buatPoli({ aktifonline: 0 });
+  await assert.rejects(createQueue({ poliCode: 'UMUM' }), (error) => {
+    assert.equal(error.status, 409);
+    assert.equal(error.details.code, 'POLI_CLOSED');
+    return true;
+  });
+  assert.equal(await prisma.pendaftaran.count(), 0);
+  assert.equal(await prisma.taskAntrian.count(), 0);
+});
+
+test('tiket yang diambil bersamaan dari beberapa Kiosk mendapat nomor berurutan tanpa ganda', { skip: skipDb }, async () => {
+  await buatPoli();
+  await buatPoli({ kode_poli: 'ANAK', poli: 'Poli Anak', huruf_antrian: 'B', urutan: 2 });
+  const permintaan = Array.from({ length: 8 }, (_, i) => createQueue({ poliCode: i % 2 ? 'ANAK' : 'UMUM' }));
+  const nomor = (await Promise.all(permintaan)).map((row) => row.tiketreg).sort();
+  assert.deepEqual(nomor, ['A-001', 'A-002', 'A-003', 'A-004', 'B-001', 'B-002', 'B-003', 'B-004']);
+  assert.equal(await prisma.taskAntrian.count(), 8);
+});
+
+test('poli yang ditutup saat tiket sedang diproses tidak mengeluarkan tiket', { skip: skipDb }, async () => {
+  await buatPoli();
+  await prisma.poli.update({ where: { kode_poli: 'UMUM' }, data: { aktifonline: 0 } });
+  await assert.rejects(createQueue({ poliCode: 'UMUM' }), (error) => error.details?.code === 'POLI_CLOSED');
+});
+
+test('panggil mencatat waktu dipanggil, petugas, dan loket tanpa mengisi task3', { skip: skipDb }, async () => {
+  await buatPoli();
+  const petugas = await buatPetugas({ loket: 2 });
+  await createQueue({ poliCode: 'UMUM' });
+  const { queue } = await callNext({ poliCode: 'UMUM', user: { ...admin, login: petugas.login, loket: petugas.loket } });
+  assert.equal(queue.status_pendaftaran, 'called');
+  assert.ok(queue.waktu_dipanggil instanceof Date);
+  assert.equal(queue.jumlah_panggil, 1);
+  assert.equal(queue.petugas, 'petugas.tes');
+  assert.equal(queue.loket, 2);
+  assert.equal(queue.task.task3, null);
+});
+
+test('panggil ulang menambah jumlah panggilan tanpa mengubah waktu dipanggil', { skip: skipDb }, async () => {
+  await buatPoli();
+  await createQueue({ poliCode: 'UMUM' });
+  const { queue: dipanggil } = await callNext({ poliCode: 'UMUM', user: admin });
+  const { queue: ulang } = await recall('A-001', admin);
+  assert.equal(ulang.jumlah_panggil, 2);
+  assert.equal(ulang.status_pendaftaran, 'called');
+  assert.equal(ulang.waktu_dipanggil.getTime(), dipanggil.waktu_dipanggil.getTime());
+});
+
+test('selesai di loket mengubah status done dan mencatat task2 (bukan task5)', { skip: skipDb }, async () => {
+  await buatPoli();
+  await createQueue({ poliCode: 'UMUM' });
+  await callNext({ poliCode: 'UMUM', user: admin });
+  const { queue } = await finish('A-001', admin);
+  assert.equal(queue.status_pendaftaran, 'done');
+  assert.ok(queue.task.task2 instanceof Date);
+  assert.equal(queue.task.task5, null);
+});
+
+test('selesai sebelum dipanggil ditolak tanpa mengubah data (AD #8)', { skip: skipDb }, async () => {
+  await buatPoli();
+  await createQueue({ poliCode: 'UMUM' });
+  await assert.rejects(finish('A-001', admin), /Antrian belum dipanggil \/ tidak sedang dilayani/);
+  const row = await prisma.pendaftaran.findFirst({ include: { task: true } });
+  assert.equal(row.status_pendaftaran, 'waiting');
+  assert.equal(row.task.task2, null);
+});
+
+test('lewati mengubah status menjadi skipped', { skip: skipDb }, async () => {
+  await buatPoli();
+  await createQueue({ poliCode: 'UMUM' });
+  await callNext({ poliCode: 'UMUM', user: admin });
+  const { queue } = await skip('A-001', admin);
+  assert.equal(queue.status_pendaftaran, 'skipped');
+});
+
+test('rekap menghitung waktu tunggu dan durasi layanan sebagai angka', { skip: skipDb }, async () => {
+  await buatPoli();
+  const tiket = await createQueue({ poliCode: 'UMUM' });
+  // Atur waktu supaya durasi pasti: tiket 08:00, dipanggil 08:10, selesai 08:15.
+  const dasar = new Date('2026-11-28T01:00:00.000Z');
+  await prisma.taskAntrian.update({ where: { kodebooking: tiket.kodebooking }, data: { task1: dasar, task2: new Date(dasar.getTime() + 15 * 60000) } });
+  await prisma.pendaftaran.update({
+    where: { kodebooking: tiket.kodebooking },
+    data: { status_pendaftaran: 'done', waktu_dipanggil: new Date(dasar.getTime() + 10 * 60000) }
+  });
+  const rekap = await getReport({ poli: 'UMUM' });
+  assert.equal(rekap.total, 1);
+  assert.equal(rekap.rows[0].durasi_tunggu_detik, 600);
+  assert.equal(rekap.rows[0].durasi_pelayanan_detik, 300);
+  assert.equal(rekap.rows[0].durasi_tunggu_label, '10 menit 0 detik');
+  assert.equal(rekap.summary.selesai, 1);
+  assert.doesNotThrow(() => JSON.stringify(rekap));
+});

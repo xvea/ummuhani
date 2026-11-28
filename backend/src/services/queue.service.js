@@ -1,8 +1,8 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
-import { dateFromQuery, todayDate, jakartaDateString } from '../utils/date.js';
-import { QUEUE_STATUS, makeTicket, assertQueueStatus, isQueueStatus } from '../utils/queue-rules.js';
-import { catatTask } from './task-antrian.service.js';
+import { dateFromQuery, todayDate, jakartaDateString, prismaDate } from '../utils/date.js';
+import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus } from '../utils/queue-rules.js';
+import { catatTask, TASK } from './task-antrian.service.js';
 
 export { QUEUE_STATUS, makeTicket };
 
@@ -50,36 +50,47 @@ export async function createQueue({ poliCode, norm = null, dokter = null, jenisa
     if (doctor.aktif !== 1) throw new AppError(409, 'Dokter sedang tidak aktif');
   }
 
-  const date = todayDate();
+  const tanggalLokal = jakartaDateString();
+  const date = prismaDate(tanggalLokal);
   let registration;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
       registration = await prisma.$transaction(async (tx) => {
+        // Kunci baris poli selama nomor dihitung: tiket untuk poli yang sama dibuat bergiliran
+        // sehingga beberapa Kiosk yang menekan bersamaan tidak saling mengunci (deadlock)
+        // dan tidak mendapat nomor ganda. Status buka/tutup juga dicek ulang di dalam kunci.
+        const locked = await tx.$queryRaw`SELECT aktifonline FROM Poli WHERE kode_poli = ${code} FOR UPDATE`;
+        if (Number(locked[0]?.aktifonline) !== 1) throw new AppError(409, 'Poli sedang tutup', { code: 'POLI_CLOSED' });
         const last = await tx.pendaftaran.findFirst({
           where: { tanggalberobat: date, poli: code },
           orderBy: { noantripoli: 'desc' }, select: { noantripoli: true }
         });
         const number = (last?.noantripoli ?? 0) + 1;
-        const ticket = makeTicket(code, number);
+        const ticket = makeTicket(poli.huruf_antrian, number);
+        const kodebooking = makeKodebooking(tanggalLokal, ticket);
         const created = await tx.pendaftaran.create({
           data: {
-            tiketreg: ticket, noantripoli: number, tanggalberobat: date,
+            tiketreg: ticket, kodebooking, noantripoli: number, tanggalberobat: date,
             norm: norm || null, poli: code, dokter: dokter || null,
             jamdatang: jamdatang || new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour12: false }),
             jenisantrian: jenisantrian || 'Umum', status_pendaftaran: QUEUE_STATUS.WAITING
           }
         });
-        await tx.taskAntrian.create({ data: { kodebooking: ticket, tanggal: date, task1: new Date() } });
+        await tx.taskAntrian.create({ data: { kodebooking, tanggal: date, task1: new Date() } });
         return created;
-      }, { isolationLevel: 'Serializable' });
+      }, { maxWait: 10000, timeout: 10000 });
       break;
     } catch (error) {
-      if ((error.code === 'P2034' || error.code === 'P2002') && attempt < 3) continue;
+      // Cadangan bila tetap terjadi konflik: ulangi dengan jeda singkat yang bertambah.
+      if ((error.code === 'P2034' || error.code === 'P2002') && attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
+        continue;
+      }
       throw error;
     }
   }
   const fullQueue = await fetchQueue(registration.tiketreg, date);
-  return { ...fullQueue, nomor_tiket: makeTicket(code, fullQueue.noantripoli), tanggal_lokal: jakartaDateString() };
+  return { ...fullQueue, nomor_tiket: fullQueue.tiketreg, tanggal_lokal: tanggalLokal };
 }
 
 export async function listQueues({ poliCode, status, date, user }) {
@@ -120,12 +131,18 @@ export async function callNext({ poliCode, user }) {
       orderBy: { noantripoli: 'asc' }, select: { noindex: true, tiketreg: true, tanggalberobat: true }
     });
     if (!queue) throw new AppError(404, 'Tidak ada antrian menunggu', { code: 'QUEUE_EMPTY' });
+    // Waktu dipanggil, petugas, dan loket dicatat untuk rekap waktu tunggu dan durasi layanan loket.
     const changed = await tx.pendaftaran.updateMany({
       where: { noindex: queue.noindex, status_pendaftaran: QUEUE_STATUS.WAITING },
-      data: { status_pendaftaran: QUEUE_STATUS.CALLED }
+      data: {
+        status_pendaftaran: QUEUE_STATUS.CALLED,
+        waktu_dipanggil: new Date(),
+        jumlah_panggil: 1,
+        petugas: user?.login ?? null,
+        loket: user?.loket ?? null
+      }
     });
     if (changed.count !== 1) throw new AppError(409, 'Antrian baru saja diproses petugas lain; silakan ulangi');
-    await catatTask(tx, queue.tiketreg, queue.tanggalberobat, 3);
     return queue;
   }, { isolationLevel: 'Serializable' });
   return actionResult(await fetchQueue(updated.tiketreg, updated.tanggalberobat), 'call');
@@ -135,7 +152,13 @@ export async function recall(tiketreg, user, date = todayDate()) {
   const queue = await fetchQueue(tiketreg, date);
   assertStaffOwnsPoli(user, queue.poli);
   assertQueueStatus(queue.status_pendaftaran, QUEUE_STATUS.CALLED, 'Hanya antrian berstatus called yang dapat dipanggil ulang');
-  return actionResult(queue, 'recall'); // self-loop, status stays called
+  // Status tetap called; hanya jumlah panggilan yang bertambah.
+  const changed = await prisma.pendaftaran.updateMany({
+    where: { noindex: queue.noindex, status_pendaftaran: QUEUE_STATUS.CALLED },
+    data: { jumlah_panggil: { increment: 1 } }
+  });
+  if (changed.count !== 1) throw new AppError(409, 'Status antrian berubah; muat ulang data dan coba lagi');
+  return actionResult(await fetchQueue(tiketreg, date), 'recall');
 }
 
 export async function skip(tiketreg, user, date = todayDate()) {
@@ -160,7 +183,7 @@ export async function finish(tiketreg, user, date = todayDate()) {
       data: { status_pendaftaran: QUEUE_STATUS.DONE }
     });
     if (changed.count !== 1) throw new AppError(409, 'Status antrian berubah; muat ulang data dan coba lagi');
-    await catatTask(tx, tiketreg, date, 5);
+    await catatTask(tx, queue.kodebooking, TASK.SELESAI_DI_LOKET);
   });
   return actionResult(await fetchQueue(tiketreg, date), 'done');
 }
@@ -169,10 +192,13 @@ export async function getDisplayState(poliCode) {
   if (poliCode) poliCode = String(poliCode).trim().toUpperCase();
   const date = todayDate();
   const [polies, active, counts] = await prisma.$transaction([
-    prisma.poli.findMany({ orderBy: { poli: 'asc' }, select: { kode_poli: true, poli: true, aktifonline: true } }),
+    prisma.poli.findMany({
+      orderBy: [{ urutan: 'asc' }, { poli: 'asc' }],
+      select: { kode_poli: true, poli: true, aktifonline: true, huruf_antrian: true, lokasi: true, urutan: true }
+    }),
     prisma.pendaftaran.findMany({
       where: { tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.CALLED, ...(poliCode ? { poli: poliCode } : {}) },
-      orderBy: [{ poli: 'asc' }, { noantripoli: 'asc' }], select: { noindex: true, tiketreg: true, noantripoli: true, poli: true, status_pendaftaran: true }
+      orderBy: [{ poli: 'asc' }, { noantripoli: 'asc' }], select: { noindex: true, tiketreg: true, kodebooking: true, noantripoli: true, poli: true, status_pendaftaran: true, loket: true }
     }),
     prisma.pendaftaran.groupBy({
       by: ['poli', 'status_pendaftaran'], where: { tanggalberobat: date, ...(poliCode ? { poli: poliCode } : {}) }, _count: { _all: true }

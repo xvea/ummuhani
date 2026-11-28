@@ -1,12 +1,12 @@
-# RS Ummu Hani — Queue Backend v2
+# Backend – Sistem Antrian RS Ummu Hani
 
-Backend Node.js + JavaScript untuk Sistem Antrian RS Ummu Hani Purbalingga, direvisi mengikuti backlog detail US-001 sampai US-043.
+Backend Sistem Antrian RS Ummu Hani Purbalingga: REST API dan Socket.io untuk Kiosk, Display TV, Panel Loket, dan Panel Admin. Acuan: SRS v1.0.5 dan SDD v1.0.3.
 
-## Stack (dipertahankan)
+## Teknologi
 
-- Node.js 18+ / JavaScript ES Modules
-- pnpm, Express.js 5, Prisma ORM, MySQL 8.x
-- Socket.io, `jsonwebtoken`, `bcrypt`, `cors`, `dotenv`
+- Node.js 18+ (JavaScript ES Modules), pnpm
+- Express 5, Socket.io 4, `jsonwebtoken`, `bcrypt`, `cors`, `dotenv`
+- Prisma ORM 6 + MySQL 8
 
 ## 1. Instalasi lokal
 
@@ -15,77 +15,91 @@ pnpm install
 cp .env.example .env
 ```
 
-Isi `.env`: `DATABASE_URL` untuk database development dan `JWT_SECRET` acak minimal 32 karakter. Default port backend adalah `3001` dan masa JWT `8h`.
+Isi `.env` (penjelasan tiap variabel ada di `.env.example`):
 
-## 2. Database — baca sebelum menjalankan
+- `DATABASE_URL` – database development, contoh `mysql://root:PASSWORD@localhost:3306/rs_ummu_hani`. Karakter khusus di password di-encode (`?` → `%3F`, `@` → `%40`, `#` → `%23`).
+- `TEST_DATABASE_URL` – database khusus tes otomatis, nama wajib berakhiran `_test`.
+- `JWT_SECRET` – string acak minimal 32 karakter.
+- `SEED_ADMIN_PASSWORD` dan `SEED_PETUGAS_PASSWORD` – password akun admin dan akun demo petugas loket.
+- `CORS_ORIGINS` – alamat Frontend yang boleh mengakses API. Bila sistem dibuka dari perangkat lain (Kiosk, TV, loket), tambahkan alamat IP server Frontend. Alamat yang belum terdaftar ditolak dengan status 403.
+- `COOKIE_SECURE` – isi `true` bila sistem dibuka lewat HTTPS, agar cookie sesi hanya dikirim lewat koneksi aman.
 
-**Jangan jalankan migrasi terhadap database SIMRS produksi sebelum schema dikonfirmasi pihak rumah sakit.** Skema Prisma dalam repo ini adalah baseline implementasi backlog dan menggunakan composite unique `(tiketreg, tanggalberobat)` agar tiket harian bisa berulang tanpa menghapus histori.
+## 2. Database
 
-Untuk database development kosong yang dikelola tim:
+Struktur database dikelola lewat migrasi Prisma di `prisma/migrations/` (ikut di-commit). Setiap perubahan `prisma/schema.prisma` wajib disertai migrasi baru.
 
 ```bash
-pnpm prisma:validate
-pnpm prisma:migrate
-pnpm prisma:generate
-pnpm db:seed
+pnpm prisma:deploy     # menerapkan migrasi yang belum dijalankan (tidak pernah menghapus data)
+pnpm prisma:generate   # memperbarui Prisma Client setelah schema berubah
+pnpm db:seed           # mengisi data demo
 ```
 
-Akun admin hanya dibuat oleh seed jika kredensial seed aman telah diisi di `.env`; atau buat manual:
+Catatan:
+
+- Gunakan `pnpm prisma:migrate` (`prisma migrate dev`) hanya saat membuat migrasi baru di database development. Jangan menyetujui tawaran reset database bila berisi data yang masih dipakai.
+- View `vw_rekap_antrian_harian` dibuat oleh migrasi, tidak memerlukan `mysql` CLI. Waktu tunggu = tiket diambil → dipanggil ke loket; durasi layanan = dipanggil → selesai di loket.
+- Pencatatan waktu dan penomoran tiket dilakukan kode Backend (tanpa trigger, stored procedure, atau event MySQL), sehingga mudah dipindahkan ke server dan database rumah sakit.
+- Tanggal operasional memakai zona waktu WIB; Prisma menyimpan waktu dalam UTC.
+
+### Data demo (`pnpm db:seed`)
+
+Data demo mengikuti desain Figma dan hanya untuk development serta demo. Nama, jumlah, dan urutan poli yang sebenarnya diatur Admin RS lewat Manajemen Poli.
+
+| Urutan | Kode | Huruf | Poli | Status awal |
+| --- | --- | --- | --- | --- |
+| 1 | UMUM | A | Poli Umum | Buka |
+| 2 | ANAK | B | Poli Anak | Buka |
+| 3 | OBGYN | C | Poli Kandungan (Obgyn) | Buka |
+| 4 | INTERNA | D | Poli Penyakit Dalam | Buka |
+| 5 | MATA | E | Poli Mata | Tutup |
+| 6 | BEDAH | F | Poli Bedah Umum | Tutup |
+
+Seed juga membuat 6 dokter beserta jadwal praktik, akun petugas `siti.loket1`, `dewi.loket2`, `budi.loket3` (Loket 1–3) dan `rina.loket4` (nonaktif), serta akun admin dari `.env`. Seed boleh dijalankan ulang; data demo akan kembali ke kondisi awal. Untuk database rumah sakit isi `SEED_SAMPLE_POLI=false`. Admin juga dapat dibuat manual:
 
 ```bash
 pnpm admin:create admin 'PasswordAman123!' 'Administrator'
 ```
 
-Untuk database SIMRS existing yang schema-nya belum dikonfirmasi, gunakan `pnpm prisma:pull` ke database yang disetujui, tinjau perubahan schema, lalu sesuaikan service dan database objects. Jangan langsung meng-overwrite schema rumah sakit.
-
-View/trigger/procedure/event:
-
-```bash
-# Periksa database target sebelum menerapkan objek SQL.
-CONFIRM_DB_OBJECTS=true pnpm db:objects
-```
-
-Perintah tersebut memerlukan `mysql` CLI ada di `PATH`. Alternatifnya, jalankan `database/objects.sql` melalui MySQL Workbench. MySQL Event Scheduler harus aktif agar `ev_reset_antrean_harian` dijalankan otomatis. Stored procedure menjaga histori; penomoran dimulai kembali secara logis karena query nomor antrean dibatasi tanggal operasional WIB.
-
-## 3. Jalankan server
+## 3. Menjalankan server
 
 ```bash
 pnpm dev
 ```
 
 - Health: `GET http://localhost:3001/api/health`
-- Database readiness: `GET http://localhost:3001/api/health/ready`
-- API dokumentasi: `docs/ENDPOINTS.md`
-- Postman: `postman/RS-Ummu-Hani-Backend.postman_collection.json`
-- Event realtime: `docs/SOCKET.md`
-- Status subtask backlog: `docs/BACKLOG-COVERAGE.md` (ringkasan per US) dan `docs/SUBTASK-STATUS.md` (128 subtask individual)
+- Kesiapan database: `GET http://localhost:3001/api/health/ready`
 
-## 4. Alur antrean sesuai backlog detail
+## 4. Login dan sesi
 
-1. Kiosk memanggil `GET /api/poli` lalu `POST /api/antrian`.
-2. Panel loket login, lalu `GET /api/antrian` hanya menampilkan poli yang ditugaskan kepada petugas.
-3. Panggil via `POST /api/antrian/panggil`; backend broadcast `actionType=call` dan `queue:tts`.
-4. Recall via `POST /api/antrian/:tiketreg/panggil-ulang`; skip via `/lewati`; finish via `/selesai`.
-5. Display mengambil initial state dari `GET /api/antrian/display`, lalu mendengar `queue:update`, `queue:tts`, dan `poli:update`.
+- `POST /api/auth/login` dengan `{ login, password, grupuser }`. `login` boleh username atau NIP; `grupuser` (`petugas`/`admin`) adalah tab yang dipilih di halaman Login dan dicek sebelum sesi dibuat.
+- Login berhasil membuat cookie sesi **HttpOnly** (`COOKIE_NAME`) yang umurnya sama dengan token (`JWT_EXPIRES_IN`), dan mencatat `terakhir_login`. Satu akun hanya punya satu sesi aktif: login di perangkat lain mengakhiri sesi sebelumnya.
+- Password salah atau akun tidak ada → 401 `Login Gagal`. Akun nonaktif (`aktif = 0`) → 403 dan sesinya yang sedang berjalan ikut berakhir.
+- `GET /api/auth/me` mengembalikan data pengguna yang sedang login. `POST /api/auth/logout` menghapus sesi dan cookie, tetap berhasil walaupun sesi sudah kedaluwarsa.
+- Endpoint petugas/admin (termasuk `GET /api/pasien/:norm`) menerima cookie sesi atau header `Authorization: Bearer <token>`.
+
+## 5. Alur antrian
+
+Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` → `called` → `done` atau `skipped`):
+
+1. Kiosk memanggil `GET /api/poli` (poli Buka dulu, lalu urutan dari Admin), lalu `POST /api/antrian`. Poli tutup ditolak (`POLI_CLOSED`).
+2. Nomor tiket = huruf antrian poli + 3 digit, contoh `A-033`, dihitung per poli per tanggal. `kodebooking` (contoh `20261128-A-033`) unik lintas hari dan menjadi kunci ke `Task_Antrian`.
+3. Petugas loket memanggil (`POST /api/antrian/panggil`); waktu dipanggil, petugas, dan nomor loket dicatat. Panggil ulang menambah jumlah panggilan.
+4. Selesai (`POST /api/antrian/:tiketreg/selesai`) mencatat `task2`; Lewati (`/lewati`) mengubah status menjadi `skipped`.
+5. Display mengambil data awal dari `GET /api/antrian/display`, lalu mendengarkan event Socket.io `queue:update`, `queue:tts`, dan `poli:update`.
 6. Admin memakai `/api/admin/poli`, `/api/admin/users`, dan `/api/admin/rekap`.
 
-Status antrean API mengikuti backlog detail: `waiting`, `called`, `skipped`, `done`. Tombol Selesai hanya valid saat state `called`, sesuai US-022.
-
-## 5. Password dan enkripsi
-
-Password hanya disimpan sebagai hash bcrypt. Utilitas `src/utils/crypto.js` menggunakan AES-256-GCM untuk data yang memang memerlukan enkripsi reversibel; isi `DATA_ENCRYPTION_KEY` menggunakan 32 byte base64 atau 64 karakter hex. Jangan menggunakan AES untuk menyimpan password.
-
-HTTPS/WSS di server produksi berada di belakang Nginx. `deploy/nginx/rs-queue.conf` dan `deploy/generate-local-cert.sh` adalah contoh awal yang harus disesuaikan/diuji pada jaringan RS dan dipercaya pada tiap perangkat klien.
+Kolom `task1` = tiket diambil, `task2` = selesai didaftarkan di loket. `task3`–`task7` (poli, dokter, farmasi) disiapkan untuk integrasi dengan sistem rumah sakit.
 
 ## 6. Pengujian
 
 ```bash
-pnpm test
-pnpm test:syntax
+pnpm test          # unit test dan tes API (tanpa database)
+pnpm test:db       # tes service dengan database sungguhan, memakai TEST_DATABASE_URL
+pnpm test:syntax   # pemeriksaan sintaks semua file
 ```
 
-Tes otomatis dalam repo memeriksa fungsi utilitas dan aturan status. Pengujian API end-to-end/Postman tetap harus dijalankan setelah database beserta view/trigger/procedure disiapkan. Performance <5 detik dan UAT di lingkungan RS belum dibuktikan oleh source code saja.
+`pnpm test:db` membuat database tes bila belum ada, menerapkan migrasi, lalu menghapus isinya di setiap tes. Script menolak database yang namanya tidak berakhiran `_test`, sehingga database development aman.
 
-## 7. Scope
+## 7. Password dan enkripsi
 
-ZIP ini adalah **backend**. Halaman Next.js, Web Speech API/audio queue, printer fisik, browser kiosk, konfigurasi server RS, latency browser end-to-end, dan UAT pengguna perlu diselesaikan/dibuktikan di lingkungan terkait. Untuk status yang lebih rinci per US dan subtask, lihat `docs/BACKLOG-COVERAGE.md`.
+Password disimpan sebagai hash bcrypt. `src/utils/crypto.js` menyediakan AES-256-GCM untuk data yang perlu dienkripsi dan dibaca kembali; isi `DATA_ENCRYPTION_KEY` dengan 32 byte base64 atau 64 karakter hex. Di server rumah sakit, HTTPS/WSS disediakan Nginx sebagai reverse proxy.

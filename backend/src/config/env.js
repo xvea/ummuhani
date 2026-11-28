@@ -12,6 +12,8 @@ export const env = Object.freeze({
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   corsOrigins: origins,
   cookieName: process.env.COOKIE_NAME || 'rs_queue_token',
+  // true bila sistem dibuka lewat HTTPS (server RS), agar cookie sesi hanya dikirim lewat koneksi aman.
+  cookieSecure: process.env.COOKIE_SECURE === 'true',
   dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY || ''
 });
 

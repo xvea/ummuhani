@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import axios from 'axios'
+import api from '@/lib/api'
 import { useEffect, useState } from 'react'
 
 export default function KioskWelcomePage() {
@@ -14,7 +14,7 @@ export default function KioskWelcomePage() {
   useEffect(() => {
     const fetchAntrianSummary = async () => {
       try {
-        const res = await axios.get('http://localhost:3001/api/antrian/display')
+        const res = await api.get('/antrian/display')
         const polies = res.data?.data?.polies || res.data?.polies || []
 
         const total = polies.reduce(
