@@ -30,7 +30,8 @@
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
-    "prisma": "^6.16.2"
+    "prisma": "^6.16.2",
+    "supertest": "^7.3.2"
   },
   "packageManager": "pnpm@10.15.0",
   "engines": {
