@@ -10,6 +10,7 @@ import queueRoutes from './routes/queue.routes.js';
 import patientRoutes from './routes/patient.routes.js';
 import audioRoutes from './routes/audio.routes.js';
 import { notFound, errorHandler } from './middlewares/error.js';
+import { AppError } from './utils/http.js';
 
 export function createApp() {
   const app = express();
@@ -17,7 +18,8 @@ export function createApp() {
   app.use(cors({
     origin(origin, callback) {
       if (!origin || env.corsOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error(`Origin CORS tidak diizinkan: ${origin}`));
+      // 403 (bukan 500) agar mudah dikenali: alamat perangkat belum didaftarkan di CORS_ORIGINS.
+      return callback(new AppError(403, `Alamat ${origin} belum diizinkan mengakses API. Tambahkan ke CORS_ORIGINS di .env Backend.`));
     },
     credentials: true
   }));

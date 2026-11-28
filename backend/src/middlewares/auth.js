@@ -13,12 +13,17 @@ function cookieToken(header, cookieName) {
   return null;
 }
 
+// Token dari header Authorization (Postman, tes) atau dari cookie sesi HttpOnly (browser).
+export function tokenFromRequest(req) {
+  const authorization = req.headers.authorization;
+  return authorization?.startsWith('Bearer ')
+    ? authorization.slice(7).trim()
+    : cookieToken(req.headers.cookie, env.cookieName);
+}
+
 export async function authenticate(req, _res, next) {
   try {
-    const authorization = req.headers.authorization;
-    const token = authorization?.startsWith('Bearer ')
-      ? authorization.slice(7).trim()
-      : cookieToken(req.headers.cookie, env.cookieName);
+    const token = tokenFromRequest(req);
     if (!token) throw new AppError(401, 'Token autentikasi diperlukan');
 
     const user = await validasiToken(token);

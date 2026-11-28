@@ -21,7 +21,8 @@ Isi `.env` (penjelasan tiap variabel ada di `.env.example`):
 - `TEST_DATABASE_URL` – database khusus tes otomatis, nama wajib berakhiran `_test`.
 - `JWT_SECRET` – string acak minimal 32 karakter.
 - `SEED_ADMIN_PASSWORD` dan `SEED_PETUGAS_PASSWORD` – password akun admin dan akun demo petugas loket.
-- `CORS_ORIGINS` – alamat Frontend yang boleh mengakses API. Bila sistem dibuka dari perangkat lain (Kiosk, TV, loket), tambahkan alamat IP server Frontend.
+- `CORS_ORIGINS` – alamat Frontend yang boleh mengakses API. Bila sistem dibuka dari perangkat lain (Kiosk, TV, loket), tambahkan alamat IP server Frontend. Alamat yang belum terdaftar ditolak dengan status 403.
+- `COOKIE_SECURE` – isi `true` bila sistem dibuka lewat HTTPS, agar cookie sesi hanya dikirim lewat koneksi aman.
 
 ## 2. Database
 
@@ -68,7 +69,15 @@ pnpm dev
 - Health: `GET http://localhost:3001/api/health`
 - Kesiapan database: `GET http://localhost:3001/api/health/ready`
 
-## 4. Alur antrian
+## 4. Login dan sesi
+
+- `POST /api/auth/login` dengan `{ login, password, grupuser }`. `login` boleh username atau NIP; `grupuser` (`petugas`/`admin`) adalah tab yang dipilih di halaman Login dan dicek sebelum sesi dibuat.
+- Login berhasil membuat cookie sesi **HttpOnly** (`COOKIE_NAME`) yang umurnya sama dengan token (`JWT_EXPIRES_IN`), dan mencatat `terakhir_login`. Satu akun hanya punya satu sesi aktif: login di perangkat lain mengakhiri sesi sebelumnya.
+- Password salah atau akun tidak ada → 401 `Login Gagal`. Akun nonaktif (`aktif = 0`) → 403 dan sesinya yang sedang berjalan ikut berakhir.
+- `GET /api/auth/me` mengembalikan data pengguna yang sedang login. `POST /api/auth/logout` menghapus sesi dan cookie, tetap berhasil walaupun sesi sudah kedaluwarsa.
+- Endpoint petugas/admin (termasuk `GET /api/pasien/:norm`) menerima cookie sesi atau header `Authorization: Bearer <token>`.
+
+## 5. Alur antrian
 
 Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` → `called` → `done` atau `skipped`):
 
@@ -81,7 +90,7 @@ Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` 
 
 Kolom `task1` = tiket diambil, `task2` = selesai didaftarkan di loket. `task3`–`task7` (poli, dokter, farmasi) disiapkan untuk integrasi dengan sistem rumah sakit.
 
-## 5. Pengujian
+## 6. Pengujian
 
 ```bash
 pnpm test          # unit test dan tes API (tanpa database)
@@ -91,6 +100,6 @@ pnpm test:syntax   # pemeriksaan sintaks semua file
 
 `pnpm test:db` membuat database tes bila belum ada, menerapkan migrasi, lalu menghapus isinya di setiap tes. Script menolak database yang namanya tidak berakhiran `_test`, sehingga database development aman.
 
-## 6. Password dan enkripsi
+## 7. Password dan enkripsi
 
 Password disimpan sebagai hash bcrypt. `src/utils/crypto.js` menyediakan AES-256-GCM untuk data yang perlu dienkripsi dan dibaca kembali; isi `DATA_ENCRYPTION_KEY` dengan 32 byte base64 atau 64 karakter hex. Di server rumah sakit, HTTPS/WSS disediakan Nginx sebagai reverse proxy.

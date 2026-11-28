@@ -1,12 +1,25 @@
 import * as service from '../services/auth.service.js';
 import { ok } from '../utils/http.js';
+import { env } from '../config/env.js';
+import { tokenFromRequest } from '../middlewares/auth.js';
+
+// Cookie sesi HttpOnly: tidak bisa dibaca JavaScript di browser, umurnya sama dengan token.
+function cookieOptions() {
+  return { httpOnly: true, sameSite: 'lax', secure: env.cookieSecure, path: '/' };
+}
 
 export async function login(req, res) {
-  return ok(res, await service.login(req.body.login.trim(), req.body.password));
+  const { grupuser } = req.body;
+  const result = await service.login(req.body.login.trim(), req.body.password, grupuser);
+  const maxAge = Math.max(0, new Date(result.expiresAt).getTime() - Date.now());
+  res.cookie(env.cookieName, result.token, { ...cookieOptions(), maxAge });
+  return ok(res, result);
 }
 
 export async function logout(req, res) {
-  return ok(res, await service.logout(req.user.login));
+  const result = await service.logout(tokenFromRequest(req));
+  res.clearCookie(env.cookieName, cookieOptions());
+  return ok(res, result);
 }
 
 export async function validasiToken(token) {

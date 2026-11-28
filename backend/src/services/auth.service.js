@@ -1,23 +1,45 @@
 import { hashPassword, comparePassword } from '../utils/password.js';
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
-import { generateToken, verifyToken } from '../utils/jwt.js';
+import { generateToken, verifyToken, decodeToken } from '../utils/jwt.js';
+import { env } from '../config/env.js';
 
 const ALLOWED_ROLES = new Set(['admin', 'petugas']);
+const ROLE_LABEL = { admin: 'Administrator', petugas: 'Petugas Loket' };
 
 function publicUser(user) {
-  return { login: user.login, namalengkap: user.namalengkap, grupuser: user.grupuser, poli: user.poli ?? null };
+  return {
+    login: user.login,
+    namalengkap: user.namalengkap,
+    grupuser: user.grupuser,
+    poli: user.poli ?? null,
+    nip: user.nip ?? null,
+    loket: user.loket ?? null
+  };
 }
 
-export async function login(login, password) {
-  const user = await prisma.user.findUnique({ where: { login } });
-  // Return the same credential error regardless of whether the login exists.
+// grupuser = tab yang dipilih di halaman Login (opsional). Dicek sebelum token dibuat,
+// supaya salah pilih tab tidak memutus sesi akun yang sedang aktif di perangkat lain.
+export async function login(login, password, grupuser = undefined) {
+  const user = await prisma.user.findFirst({ where: { OR: [{ login }, { nip: login }] } });
+  // Pesan sama untuk username tidak ada maupun password salah (FR-01).
   if (!user || !(await comparePassword(password, user.password))) throw new AppError(401, 'Login Gagal');
   if (!ALLOWED_ROLES.has(user.grupuser)) throw new AppError(403, 'Role pengguna tidak diizinkan');
+  if (user.aktif === 0) throw new AppError(403, 'Akun Anda dinonaktifkan. Hubungi Administrator.');
+  if (grupuser !== undefined && grupuser !== user.grupuser) {
+    throw new AppError(403, `Akun ini terdaftar sebagai ${ROLE_LABEL[user.grupuser]}. Silakan pilih tab ${ROLE_LABEL[user.grupuser]}.`);
+  }
 
   const token = generateToken(user);
-  await prisma.user.update({ where: { login }, data: { token } });
-  return { token, tokenType: 'Bearer', expiresIn: '8h', user: publicUser(user) };
+  const { exp } = decodeToken(token);
+  await prisma.user.update({ where: { login: user.login }, data: { token, terakhir_login: new Date() } });
+  return {
+    token,
+    tokenType: 'Bearer',
+    expiresIn: env.jwtExpiresIn,
+    expiresAt: new Date(exp * 1000).toISOString(),
+    user: publicUser(user)
+  };
 }
 
 export async function validasiToken(token) {
@@ -29,11 +51,20 @@ export async function validasiToken(token) {
   }
   const user = await prisma.user.findUnique({ where: { login: payload.login } });
   if (!user || !user.token || user.token !== token) throw new AppError(401, 'Sesi tidak valid atau sudah berakhir');
+  if (user.aktif === 0) throw new AppError(401, 'Akun Anda dinonaktifkan. Hubungi Administrator.');
   return user;
 }
 
-export async function logout(login) {
-  await prisma.user.update({ where: { login }, data: { token: null } });
+// Keluar tetap berhasil walaupun sesi sudah kedaluwarsa; token di database hanya dihapus bila masih berlaku.
+export async function logout(token) {
+  if (token) {
+    try {
+      const user = await validasiToken(token);
+      await prisma.user.update({ where: { login: user.login }, data: { token: null } });
+    } catch {
+      // Sesi sudah tidak berlaku, cukup hapus cookie di browser.
+    }
+  }
   return { message: 'Logout berhasil' };
 }
 
