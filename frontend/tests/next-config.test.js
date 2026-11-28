@@ -11,6 +11,11 @@ describe('Pengaturan Next.js', () => {
     ])
   })
 
+  it('halaman utama diarahkan ke halaman login (sementara, bukan permanen)', async () => {
+    const rules = await nextConfig.redirects()
+    expect(rules).toEqual([{ source: '/', destination: '/login', permanent: false }])
+  })
+
   it('tidak mengalihkan alamat berakhiran garis miring (dibutuhkan Socket.io)', () => {
     expect(nextConfig.skipTrailingSlashRedirect).toBe(true)
   })
