@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
 import LoginPage from '@/app/login/page'
 
-const push = vi.fn()
+const replace = vi.fn()
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push: vi.fn(), replace }),
 }))
 
 vi.mock('@/lib/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
@@ -17,6 +17,20 @@ function isiForm(username, password) {
   fireEvent.click(screen.getByText('Sign In'))
 }
 
+function loginBerhasil(user) {
+  api.post.mockResolvedValue({ data: { success: true, data: { token: 'token-uji', user } } })
+}
+
+beforeEach(() => {
+  api.get.mockResolvedValue({ data: { success: true } })
+  window.localStorage.clear()
+  window.history.replaceState(null, '', '/login')
+})
+
+afterEach(() => {
+  window.localStorage.clear()
+})
+
 describe('Halaman Login (FR-01)', () => {
   it('menampilkan tab Petugas Loket dan Administrator', () => {
     render(<LoginPage />)
@@ -24,37 +38,150 @@ describe('Halaman Login (FR-01)', () => {
     expect(screen.getByText('Administrator')).toBeTruthy()
   })
 
-  it('kredensial salah menampilkan "Login Gagal" dan tetap di halaman login', async () => {
-    api.post.mockRejectedValue({ response: { data: { success: false, message: 'Login Gagal' } } })
+  it('kredensial salah menampilkan "Login Gagal" dengan pesan sesuai Figma', async () => {
+    api.post.mockRejectedValue({ response: { status: 401, data: { success: false, message: 'Login Gagal' } } })
     render(<LoginPage />)
 
     isiForm('admin', 'salah')
 
-    await waitFor(() => expect(screen.getByText('Login Gagal:')).toBeTruthy())
-    expect(push).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Login Gagal:'))
+    expect(screen.getByRole('alert').textContent).toContain('Username atau password tidak sesuai')
+    expect(screen.getByRole('alert').textContent).not.toContain('Login Gagal: Login Gagal')
+    expect(replace).not.toHaveBeenCalled()
   })
 
-  it('admin yang login lewat tab Administrator diarahkan ke dashboard admin', async () => {
-    api.post.mockResolvedValue({
-      data: { success: true, data: { token: 'token-uji', user: { login: 'admin', grupuser: 'admin' } } },
-    })
+  it('mengirim tab yang dipilih ke Backend dan mengarahkan admin ke dashboard admin', async () => {
+    loginBerhasil({ login: 'admin', grupuser: 'admin' })
     render(<LoginPage />)
 
     fireEvent.click(screen.getByText('Administrator'))
-    isiForm('admin', 'rahasia123')
+    isiForm(' admin ', 'rahasia123')
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/dashboard/admin'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/admin'))
+    expect(api.post).toHaveBeenCalledWith('/auth/login', { login: 'admin', password: 'rahasia123', grupuser: 'admin' })
   })
 
-  it('akun admin yang login lewat tab Petugas Loket ditolak', async () => {
-    api.post.mockResolvedValue({
-      data: { success: true, data: { token: 'token-uji', user: { login: 'admin', grupuser: 'admin' } } },
+  it('petugas diarahkan ke dashboard petugas', async () => {
+    loginBerhasil({ login: 'siti.loket1', grupuser: 'petugas', loket: 1 })
+    render(<LoginPage />)
+
+    isiForm('siti.loket1', 'rahasia123')
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/petugas'))
+    expect(api.post.mock.calls[0][1].grupuser).toBe('petugas')
+  })
+
+  it('akun yang login lewat tab yang salah menampilkan pesan dari Backend', async () => {
+    api.post.mockRejectedValue({
+      response: { status: 403, data: { message: 'Akun ini terdaftar sebagai Administrator. Silakan pilih tab Administrator.' } },
     })
     render(<LoginPage />)
 
     isiForm('admin', 'rahasia123')
 
-    await waitFor(() => expect(screen.getByText(/bukan Petugas Loket/)).toBeTruthy())
-    expect(push).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('pilih tab Administrator'))
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('akun nonaktif menampilkan pesan untuk menghubungi Administrator', async () => {
+    api.post.mockRejectedValue({ response: { status: 403, data: { message: 'Akun Anda dinonaktifkan. Hubungi Administrator.' } } })
+    render(<LoginPage />)
+
+    isiForm('rina.loket4', 'rahasia123')
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('dinonaktifkan'))
+  })
+
+  it('server tidak bisa dihubungi menampilkan pesan jaringan', async () => {
+    api.post.mockRejectedValue(new Error('Network Error'))
+    render(<LoginPage />)
+
+    isiForm('admin', 'rahasia123')
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Server tidak dapat dihubungi'))
+  })
+
+  it('tidak lagi menyimpan token di cookie yang bisa dibaca JavaScript', async () => {
+    loginBerhasil({ login: 'siti.loket1', grupuser: 'petugas', loket: 1 })
+    render(<LoginPage />)
+
+    isiForm('siti.loket1', 'rahasia123')
+
+    await waitFor(() => expect(replace).toHaveBeenCalled())
+    expect(document.cookie).not.toContain('auth_token')
+    expect(window.localStorage.getItem('user_info')).toBeNull()
+  })
+})
+
+describe('Login: ingat perangkat loket', () => {
+  it('menyimpan username dan nomor loket bila dicentang, tanpa password', async () => {
+    loginBerhasil({ login: 'siti.loket1', grupuser: 'petugas', loket: 1 })
+    render(<LoginPage />)
+
+    fireEvent.click(screen.getByLabelText('Ingat perangkat loket ini'))
+    isiForm('siti.loket1', 'rahasia123')
+
+    await waitFor(() => expect(replace).toHaveBeenCalled())
+    const tersimpan = window.localStorage.getItem('perangkat_loket')
+    expect(JSON.parse(tersimpan)).toEqual({ login: 'siti.loket1', loket: 1 })
+    expect(tersimpan).not.toContain('rahasia123')
+  })
+
+  it('perangkat yang diingat mengisi username dan menampilkan loket aktif', () => {
+    window.localStorage.setItem('perangkat_loket', JSON.stringify({ login: 'siti.loket1', loket: 1 }))
+    render(<LoginPage />)
+
+    expect(screen.getByPlaceholderText('Masukkan Username / NIP').value).toBe('siti.loket1')
+    expect(screen.getByText('Loket Aktif: #01')).toBeTruthy()
+    expect(screen.getByLabelText('Ingat perangkat loket ini').checked).toBe(true)
+  })
+
+  it('tanpa perangkat yang diingat, label loket aktif tidak ditampilkan', () => {
+    render(<LoginPage />)
+    expect(screen.queryByText(/Loket Aktif/)).toBeNull()
+  })
+
+  it('centang dihapus → data perangkat dilupakan saat login', async () => {
+    window.localStorage.setItem('perangkat_loket', JSON.stringify({ login: 'siti.loket1', loket: 1 }))
+    loginBerhasil({ login: 'siti.loket1', grupuser: 'petugas', loket: 1 })
+    render(<LoginPage />)
+
+    fireEvent.click(screen.getByLabelText('Ingat perangkat loket ini'))
+    isiForm('siti.loket1', 'rahasia123')
+
+    await waitFor(() => expect(replace).toHaveBeenCalled())
+    expect(window.localStorage.getItem('perangkat_loket')).toBeNull()
+  })
+})
+
+describe('Login: keterangan dan bantuan', () => {
+  it('menampilkan keterangan sesi berakhir dari proxy', () => {
+    window.history.replaceState(null, '', '/login?sesi=berakhir')
+    render(<LoginPage />)
+    expect(screen.getByRole('status').textContent).toContain('Sesi Anda telah berakhir')
+  })
+
+  it('menampilkan keterangan server terputus dari proxy', () => {
+    window.history.replaceState(null, '', '/login?server=terputus')
+    render(<LoginPage />)
+    expect(screen.getByRole('status').textContent).toContain('Server tidak dapat dihubungi')
+  })
+
+  it('Lupa Password menampilkan petunjuk menghubungi Administrator', () => {
+    render(<LoginPage />)
+    fireEvent.click(screen.getByText('Lupa Password?'))
+    expect(screen.getByRole('note').textContent).toContain('Hubungi Administrator')
+  })
+
+  it('menampilkan status server dari /api/health', async () => {
+    render(<LoginPage />)
+    await waitFor(() => expect(screen.getByText('Server Online')).toBeTruthy())
+    expect(api.get).toHaveBeenCalledWith('/health')
+  })
+
+  it('menampilkan server tidak terhubung bila /api/health gagal', async () => {
+    api.get.mockRejectedValue(new Error('Network Error'))
+    render(<LoginPage />)
+    await waitFor(() => expect(screen.getByText('Server Tidak Terhubung')).toBeTruthy())
   })
 })
