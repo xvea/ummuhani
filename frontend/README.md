@@ -26,6 +26,13 @@ Browser selalu memanggil `/api/...` di alamat Frontend; Next.js meneruskannya ke
 ## Struktur
 
 - `src/app/` – halaman (`kiosk`, `login`, `dashboard`)
-- `src/lib/api.js` – satu pintu untuk semua panggilan ke Backend
+- `src/lib/api.js` – satu pintu untuk semua panggilan ke Backend; respons 401 di halaman dashboard mengarahkan ke `/login?sesi=berakhir`
+- `src/proxy.js` – proteksi halaman `/dashboard/...`: sesi diperiksa ke Backend (`/api/auth/me`), lalu diarahkan sesuai role (Admin ke `/dashboard/admin`, Petugas Loket ke `/dashboard/petugas`)
 - `src/app/fonts/` – font Plus Jakarta Sans (disimpan lokal agar build tidak butuh internet)
 - `tests/` – tes otomatis
+
+## Login dan sesi
+
+- Sesi disimpan Backend di cookie HttpOnly (tidak bisa dibaca JavaScript). `COOKIE_NAME` di `.env.local` harus sama dengan Backend.
+- Tanpa sesi → `/login`. Sesi kedaluwarsa atau sudah tidak berlaku → `/login?sesi=berakhir`. Backend tidak bisa dihubungi → `/login?server=terputus`.
+- Pengguna yang masih punya sesi aktif dan membuka `/login` langsung diarahkan ke dashboard-nya.
