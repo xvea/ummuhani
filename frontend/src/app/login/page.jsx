@@ -2,16 +2,78 @@
 
 import { useRouter } from 'next/navigation'
 import api from '@/lib/api'
-import { useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+
+// Data "Ingat perangkat loket ini": username dan nomor loket terakhir di komputer ini (tanpa password/token).
+const KUNCI_INGAT = 'perangkat_loket'
+const DASHBOARD = { admin: '/dashboard/admin', petugas: '/dashboard/petugas' }
+
+const PESAN_KREDENSIAL = 'Username atau password tidak sesuai. Silakan periksa kembali kredensial Anda.'
+const PESAN_SERVER = 'Server tidak dapat dihubungi. Periksa jaringan komputer ini atau hubungi petugas IT.'
+
+const tanpaLangganan = () => () => {}
+
+function bacaPerangkat() {
+  try {
+    return window.localStorage.getItem(KUNCI_INGAT)
+  } catch {
+    return null
+  }
+}
+
+function parsePerangkat(raw) {
+  try {
+    const data = raw ? JSON.parse(raw) : null
+    return typeof data?.login === 'string' ? data : null
+  } catch {
+    return null
+  }
+}
+
+// Keterangan dari proxy: ?sesi=berakhir atau ?server=terputus.
+function bacaKeterangan() {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('sesi') === 'berakhir') return 'Sesi Anda telah berakhir. Silakan login kembali.'
+  if (params.get('server') === 'terputus') return PESAN_SERVER
+  return ''
+}
+
+function pesanLoginGagal(err) {
+  if (!err?.response) return PESAN_SERVER
+  const message = err.response.data?.message
+  if (!message || message === 'Login Gagal') return PESAN_KREDENSIAL
+  return message
+}
 
 export default function LoginPage() {
   const router = useRouter()
+  const perangkatRaw = useSyncExternalStore(tanpaLangganan, bacaPerangkat, () => null)
+  const perangkat = parsePerangkat(perangkatRaw)
+  const keterangan = useSyncExternalStore(tanpaLangganan, bacaKeterangan, () => '')
+
   const [activeTab, setActiveTab] = useState('petugas')
-  const [loginInput, setLoginInput] = useState('')
+  // null = belum diketik, pakai username perangkat yang diingat.
+  const [loginInput, setLoginInput] = useState(null)
   const [password, setPassword] = useState('')
-  const [rememberMe, setRememberMe] = useState(false)
+  const [rememberMe, setRememberMe] = useState(null)
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [infoLupa, setInfoLupa] = useState(false)
+  const [statusServer, setStatusServer] = useState('memeriksa')
+
+  const nilaiLogin = loginInput ?? perangkat?.login ?? ''
+  const ingat = rememberMe ?? Boolean(perangkat)
+
+  useEffect(() => {
+    let aktif = true
+    api
+      .get('/health')
+      .then(() => aktif && setStatusServer('online'))
+      .catch(() => aktif && setStatusServer('terputus'))
+    return () => {
+      aktif = false
+    }
+  }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -19,40 +81,25 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
+      // Tab yang dipilih ikut dikirim; Backend menolak bila role akun berbeda, sebelum sesi dibuat.
       const response = await api.post('/auth/login', {
-        login: loginInput,
-        password: password,
+        login: nilaiLogin.trim(),
+        password,
+        grupuser: activeTab,
       })
+      const { user } = response.data.data
 
-      const { token, user } = response.data.data
-
-      if (user.grupuser !== activeTab) {
-        setErrorMessage(
-          `Akun Anda terdaftar sebagai ${user.grupuser.toUpperCase()}, bukan ${
-            activeTab === 'admin' ? 'Administrator' : 'Petugas Loket'
-          }.`
-        )
-        setLoading(false)
-        return
+      // Sesi disimpan Backend di cookie HttpOnly. Di sini hanya username dan loket yang diingat.
+      try {
+        if (ingat) window.localStorage.setItem(KUNCI_INGAT, JSON.stringify({ login: user.login, loket: user.loket ?? null }))
+        else window.localStorage.removeItem(KUNCI_INGAT)
+      } catch {
+        // Penyimpanan browser tidak tersedia; login tetap berjalan.
       }
 
-      const maxAge = rememberMe ? 60 * 60 * 24 * 7 : 60 * 60 * 8
-      document.cookie = `auth_token=${token}; path=/; max-age=${maxAge}; SameSite=Lax`
-      document.cookie = `user_role=${user.grupuser}; path=/; max-age=${maxAge}; SameSite=Lax`
-      localStorage.setItem('user_info', JSON.stringify(user))
-
-      if (user.grupuser === 'admin') {
-        router.push('/dashboard/admin')
-      } else {
-        router.push('/dashboard/petugas')
-      }
+      router.replace(DASHBOARD[user.grupuser])
     } catch (err) {
-      if (err.response && err.response.data && err.response.data.message) {
-        setErrorMessage(err.response.data.message)
-      } else {
-        setErrorMessage('Username atau password tidak sesuai. Silakan periksa kembali kredensial Anda.')
-      }
-    } finally {
+      setErrorMessage(pesanLoginGagal(err))
       setLoading(false)
     }
   }
@@ -109,6 +156,12 @@ export default function LoginPage() {
           </button>
         </div>
 
+        {keterangan && !errorMessage && (
+          <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">
+            {keterangan}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700">
@@ -118,8 +171,9 @@ export default function LoginPage() {
               <input
                 type="text"
                 required
-                value={loginInput}
+                value={nilaiLogin}
                 onChange={(e) => setLoginInput(e.target.value)}
+                autoComplete="username"
                 placeholder="Masukkan Username / NIP"
                 className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
               />
@@ -139,9 +193,13 @@ export default function LoginPage() {
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label className="block text-xs font-bold text-slate-700">Password</label>
-              <a href="#lupa-password" className="text-[11px] font-medium text-emerald-600 hover:text-emerald-700">
+              <button
+                type="button"
+                onClick={() => setInfoLupa((v) => !v)}
+                className="text-[11px] font-medium text-emerald-600 hover:text-emerald-700"
+              >
                 Lupa Password?
-              </a>
+              </button>
             </div>
             <div className="relative">
               <input
@@ -149,6 +207,7 @@ export default function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
                 placeholder="Masukkan Password"
                 className="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
               />
@@ -165,19 +224,27 @@ export default function LoginPage() {
             </div>
           </div>
 
+          {infoLupa && (
+            <p role="note" className="rounded-lg border border-emerald-100 bg-emerald-50 p-2.5 text-[11px] leading-relaxed text-emerald-800">
+              Hubungi Administrator untuk mengatur ulang password Anda. Admin dapat mengganti password di menu Manajemen Pegawai.
+            </p>
+          )}
+
           <div className="flex items-center justify-between pt-1">
             <label className="flex cursor-pointer items-center gap-2 select-none">
               <input
                 type="checkbox"
-                checked={rememberMe}
+                checked={ingat}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="focus:ring-emerald-500accent-emerald-600 h-4 w-4 rounded border-slate-300 text-emerald-600"
+                className="h-4 w-4 rounded border-slate-300 accent-emerald-600 focus:ring-emerald-500"
               />
               <span className="text-xs font-medium text-slate-600">Ingat perangkat loket ini</span>
             </label>
-            <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-400">
-              Loket Aktif: #01
-            </span>
+            {activeTab === 'petugas' && perangkat?.loket ? (
+              <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-400">
+                Loket Aktif: #{String(perangkat.loket).padStart(2, '0')}
+              </span>
+            ) : null}
           </div>
 
           <button
@@ -196,7 +263,7 @@ export default function LoginPage() {
 
         {/* Error Alert Box */}
         {errorMessage && (
-          <div className="animate-in fade-in mt-5 flex items-start gap-2.5 rounded-xl border border-red-200/80 bg-red-50/90 p-3.5 text-red-700 duration-200">
+          <div role="alert" className="animate-in fade-in mt-5 flex items-start gap-2.5 rounded-xl border border-red-200/80 bg-red-50/90 p-3.5 text-red-700 duration-200">
             <svg className="mt-0.5 h-4 w-4 shrink-0 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
@@ -209,13 +276,27 @@ export default function LoginPage() {
               <span className="block text-xs font-bold text-red-800">Login Gagal:</span>
               <p className="mt-0.5 text-[11px] leading-relaxed text-red-600">{errorMessage}</p>
             </div>
-            <button onClick={() => setErrorMessage('')} className="p-0.5 text-red-400 hover:text-red-600">
+            <button
+              type="button"
+              aria-label="Tutup pesan"
+              onClick={() => setErrorMessage('')}
+              className="p-0.5 text-red-400 hover:text-red-600"
+            >
               <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
           </div>
         )}
+
+        <div className="mt-6 flex items-center border-t border-slate-100 pt-4 text-[11px] text-slate-500">
+          <span
+            className={`mr-1.5 inline-block h-2 w-2 rounded-full ${
+              statusServer === 'online' ? 'bg-emerald-500' : statusServer === 'terputus' ? 'bg-red-500' : 'bg-slate-300'
+            }`}
+          />
+          {statusServer === 'online' ? 'Server Online' : statusServer === 'terputus' ? 'Server Tidak Terhubung' : 'Memeriksa server...'}
+        </div>
       </div>
     </div>
   )
