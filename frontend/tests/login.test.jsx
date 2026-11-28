@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
 import LoginPage from '@/app/login/page'
@@ -187,6 +188,8 @@ describe('Login: pesan hilang otomatis', () => {
       fireEvent.click(screen.getByText('Sign In'))
     })
     expect(screen.getByRole('alert').className).toContain('animate-pesan-masuk')
+    // Pastikan efek pesan (pemasangan timer) sudah berjalan sebelum waktu dimajukan.
+    await act(async () => {})
 
     act(() => vi.advanceTimersByTime(5999))
     expect(screen.getByRole('alert').className).toContain('animate-pesan-masuk')
@@ -250,5 +253,60 @@ describe('Login: keterangan dan bantuan', () => {
     api.get.mockRejectedValue(new Error('Network Error'))
     render(<LoginPage />)
     await waitFor(() => expect(screen.getByText('Server Tidak Terhubung')).toBeTruthy())
+  })
+})
+
+// Next.js 16 (cacheComponents) tidak membuang halaman saat berpindah, tetapi menyembunyikannya dengan <Activity>.
+// Saat kembali ke /login (Keluar Sistem, tombol Back), state halaman lama ikut kembali.
+describe('Login: kembali ke halaman login setelah masuk', () => {
+  it('tombol Sign In tidak macet di "Memproses..." dan password dikosongkan', async () => {
+    loginBerhasil({ login: 'admin', grupuser: 'admin' })
+    const { rerender } = render(
+      <Activity mode="visible">
+        <LoginPage />
+      </Activity>
+    )
+    fireEvent.click(screen.getByText('Administrator'))
+    isiForm('admin', 'rahasia123')
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard/admin'))
+
+    // Pindah ke dashboard (halaman login disembunyikan), lalu kembali lagi ke login.
+    rerender(
+      <Activity mode="hidden">
+        <LoginPage />
+      </Activity>
+    )
+    rerender(
+      <Activity mode="visible">
+        <LoginPage />
+      </Activity>
+    )
+
+    const tombol = screen.getByRole('button', { name: /Sign In/ })
+    expect(tombol.disabled).toBe(false)
+    expect(screen.getByPlaceholderText('Masukkan Password').value).toBe('')
+  })
+
+  it('pesan error lama tidak muncul lagi saat halaman login dibuka kembali', async () => {
+    api.post.mockRejectedValue({ response: { status: 401, data: { message: 'Login Gagal' } } })
+    const { rerender } = render(
+      <Activity mode="visible">
+        <LoginPage />
+      </Activity>
+    )
+    isiForm('admin', 'salah')
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
+
+    rerender(
+      <Activity mode="hidden">
+        <LoginPage />
+      </Activity>
+    )
+    rerender(
+      <Activity mode="visible">
+        <LoginPage />
+      </Activity>
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

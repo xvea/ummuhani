@@ -1,15 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
 import DashboardShell from '@/components/dashboard/DashboardShell'
 import { formatLoket, MENU, menuAktif } from '@/components/dashboard/menu'
 import PanelLoketPage from '@/app/dashboard/petugas/page'
 
-const replace = vi.fn()
 let pathname = '/dashboard/petugas'
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => pathname,
 }))
 
@@ -84,14 +83,24 @@ describe('Kerangka dashboard Admin', () => {
 })
 
 describe('Keluar Sistem', () => {
-  it('menghapus sesi di Backend lalu kembali ke halaman login', async () => {
+  const pindah = vi.fn()
+
+  beforeEach(() => {
+    vi.stubGlobal('location', { ...window.location, replace: pindah })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('menghapus sesi di Backend lalu memuat ulang halaman login (data halaman lama ikut terhapus)', async () => {
     sesi(petugas)
     api.post.mockResolvedValue({ data: { success: true } })
     render(<DashboardShell role="petugas">isi</DashboardShell>)
 
     fireEvent.click(screen.getByText('Keluar Sistem'))
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'))
+    await waitFor(() => expect(pindah).toHaveBeenCalledWith('/login'))
     expect(api.post).toHaveBeenCalledWith('/auth/logout')
   })
 
@@ -102,7 +111,7 @@ describe('Keluar Sistem', () => {
 
     fireEvent.click(screen.getByText('Keluar Sistem'))
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'))
+    await waitFor(() => expect(pindah).toHaveBeenCalledWith('/login'))
   })
 })
 
