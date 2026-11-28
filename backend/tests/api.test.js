@@ -60,3 +60,23 @@ test('CORS mengizinkan alamat Frontend yang terdaftar', async () => {
   assert.equal(res.status, 200);
   assert.equal(res.headers['access-control-allow-origin'], 'http://localhost:3000');
 });
+
+test('CORS menolak alamat yang tidak terdaftar dengan 403 dan pesan jelas', async () => {
+  const res = await request(app).get('/api/health').set('Origin', 'http://192.168.1.99:3000');
+  assert.equal(res.status, 403);
+  assert.equal(res.body.success, false);
+  assert.match(res.body.message, /CORS_ORIGINS/);
+});
+
+test('logout tanpa sesi tetap berhasil dan menghapus cookie', async () => {
+  const res = await request(app).post('/api/auth/logout');
+  assert.equal(res.status, 200);
+  assert.ok((res.headers['set-cookie'] || []).some((item) => item.includes('Expires=Thu, 01 Jan 1970')));
+});
+
+test('data pasien tanpa token ditolak dengan 401', async () => {
+  for (const path of ['/api/pasien/000001', '/api/patients/000001']) {
+    const res = await request(app).get(path);
+    assert.equal(res.status, 401, `${path} harus menolak tanpa token`);
+  }
+});
