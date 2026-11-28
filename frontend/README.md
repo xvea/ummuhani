@@ -25,7 +25,8 @@ Browser selalu memanggil `/api/...` di alamat Frontend; Next.js meneruskannya ke
 
 ## Struktur
 
-- `src/app/` – halaman (`kiosk`, `login`, `dashboard`)
+- `src/app/` – halaman (`kiosk`, `login`, `dashboard/petugas`, `dashboard/admin`)
+- `src/components/dashboard/` – kerangka dashboard (sidebar, jam WIB, kartu pengguna, Keluar Sistem) dan daftar menu per role (`menu.js`)
 - `src/lib/api.js` – satu pintu untuk semua panggilan ke Backend; respons 401 di halaman dashboard mengarahkan ke `/login?sesi=berakhir`
 - `src/proxy.js` – proteksi halaman `/dashboard/...`: sesi diperiksa ke Backend (`/api/auth/me`), lalu diarahkan sesuai role (Admin ke `/dashboard/admin`, Petugas Loket ke `/dashboard/petugas`)
 - `src/app/fonts/` – font Plus Jakarta Sans (disimpan lokal agar build tidak butuh internet)
