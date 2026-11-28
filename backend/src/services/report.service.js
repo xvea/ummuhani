@@ -20,7 +20,10 @@ export async function getReport({ tanggal, poli }) {
     `SELECT * FROM vw_rekap_antrian_harian WHERE ${conditions.join(' AND ')} ORDER BY noantripoli ASC`,
     ...params
   );
-  const data = rows.map((row) => ({
+  // TIMESTAMPDIFF menghasilkan BIGINT; diubah ke Number agar bisa dikirim sebagai JSON.
+  const data = rows.map((row) => Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value])
+  )).map((row) => ({
     ...row,
     durasi_tunggu_label: durationLabel(row.durasi_tunggu_detik),
     durasi_pelayanan_label: durationLabel(row.durasi_pelayanan_detik)

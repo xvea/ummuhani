@@ -27,7 +27,8 @@ export async function authenticate(req, _res, next) {
       login: user.login,
       grupuser: user.grupuser,
       namalengkap: user.namalengkap,
-      poli: user.poli
+      poli: user.poli,
+      loket: user.loket ?? null
     };
     req.accessToken = token;
     return next();

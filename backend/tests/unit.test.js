@@ -1,14 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { jakartaDateString, prismaDate } from '../src/utils/date.js';
-import { assertQueueStatus, isQueueStatus, makeTicket, QUEUE_STATUS } from '../src/utils/queue-rules.js';
+import {
+  assertQueueStatus, isQueueStatus, makeTicket, makeKodebooking, normalizeHurufAntrian, sortPoliForKiosk, nextUrutan, QUEUE_STATUS
+} from '../src/utils/queue-rules.js';
 import { AppError } from '../src/utils/http.js';
-import { taskFieldFor } from '../src/services/task-antrian.service.js';
+import { taskFieldFor, TASK } from '../src/services/task-antrian.service.js';
 
-test('nomor tiket diformat dua digit dan mempertahankan kode poli', () => {
-  assert.equal(makeTicket('A', 1), 'A-01');
-  assert.equal(makeTicket('UMUM', 12), 'UMUM-12');
-  assert.equal(makeTicket('UMUM', 105), 'UMUM-105');
+test('nomor tiket memakai huruf antrian poli dan 3 digit (A-033)', () => {
+  assert.equal(makeTicket('A', 1), 'A-001');
+  assert.equal(makeTicket('A', 33), 'A-033');
+  assert.equal(makeTicket('B', 1005), 'B-1005');
+});
+
+test('kodebooking menggabungkan tanggal operasional dan nomor tiket', () => {
+  assert.equal(makeKodebooking('2026-11-28', 'A-033'), '20261128-A-033');
+});
+
+test('huruf antrian 1-3 karakter dan diawali huruf', () => {
+  assert.equal(normalizeHurufAntrian(' a '), 'A');
+  assert.equal(normalizeHurufAntrian('an'), 'AN');
+  assert.equal(normalizeHurufAntrian('A1'), 'A1');
+  assert.equal(normalizeHurufAntrian('1A'), null);
+  assert.equal(normalizeHurufAntrian('ABCD'), null);
+  assert.equal(normalizeHurufAntrian(''), null);
+  assert.equal(normalizeHurufAntrian(undefined), null);
+});
+
+test('urutan poli di Kiosk: Buka dulu, lalu urutan Admin, lalu nama', () => {
+  const polies = [
+    { kode_poli: 'MATA', poli: 'Poli Mata', aktifonline: 0, urutan: 1 },
+    { kode_poli: 'BEDAH', poli: 'Poli Bedah Umum', aktifonline: 1, urutan: 6 },
+    { kode_poli: 'ANAK', poli: 'Poli Anak', aktifonline: 1, urutan: 2 },
+    { kode_poli: 'GIGI', poli: 'Poli Gigi', aktifonline: 1, urutan: 2 },
+    { kode_poli: 'UMUM', poli: 'Poli Umum', aktifonline: 1, urutan: 1 }
+  ];
+  assert.deepEqual(sortPoliForKiosk(polies).map((p) => p.kode_poli), ['UMUM', 'ANAK', 'GIGI', 'BEDAH', 'MATA']);
+  assert.equal(polies[0].kode_poli, 'MATA', 'data asli tidak ikut berubah');
+});
+
+test('poli baru mendapat urutan terakhir', () => {
+  assert.equal(nextUrutan(6), 7);
+  assert.equal(nextUrutan(null), 1);
 });
 
 test('status antrean hanya menerima status pada backlog', () => {
@@ -50,6 +83,7 @@ test('AES-256-GCM encrypt/decrypt round-trip', async () => {
 test('TaskAntrian maps task number to database field and rejects invalid tasks', () => {
   assert.equal(taskFieldFor(1), 'task1');
   assert.equal(taskFieldFor(5), 'task5');
+  assert.equal(TASK.SELESAI_DI_LOKET, 2);
   assert.equal(taskFieldFor('7'), 'task7');
   assert.throws(() => taskFieldFor(8), (error) => error instanceof AppError && error.status === 400);
 });

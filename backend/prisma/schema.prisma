@@ -8,33 +8,54 @@ datasource db {
 }
 
 model User {
-  login       String  @id @db.VarChar(50)
-  password    String  @db.VarChar(250)
-  grupuser    String  @db.VarChar(50)
-  namalengkap String  @db.VarChar(50)
-  poli        String? @db.VarChar(50)
-  token       String? @db.VarChar(255)
+  login          String    @id @db.VarChar(50)
+  password       String    @db.VarChar(250)
+  grupuser       String    @db.VarChar(50)
+  namalengkap    String    @db.VarChar(50)
+  poli           String?   @db.VarChar(50)
+  token          String?   @db.VarChar(255)
+  // Tambahan untuk Manajemen Pegawai dan panggilan ke loket.
+  aktif          Int       @default(1) @db.TinyInt
+  nip            String?   @unique @db.VarChar(30)
+  loket          Int?
+  terakhir_login DateTime?
+
+  pendaftaranDilayani Pendaftaran[]
 
   @@map("User")
 }
 
 model Poli {
-  kode_poli   String @id @db.VarChar(20)
-  poli        String @db.VarChar(100)
-  aktifonline Int    @db.TinyInt
-  deskripsi   String? @db.VarChar(150)
+  kode_poli     String  @id @db.VarChar(20)
+  poli          String  @db.VarChar(100)
+  // Poli baru berstatus Tutup sampai dibuka Admin (SDD Bab 8).
+  aktifonline   Int     @default(0) @db.TinyInt
+  deskripsi     String? @db.VarChar(150)
+  // Huruf di depan nomor tiket, contoh A untuk A-033.
+  huruf_antrian String  @unique @db.VarChar(3)
+  lokasi        String? @db.VarChar(100)
+  // Kuota tiket per hari; kosong berarti tanpa batas.
+  kuota         Int?
+  // Urutan tampil di Kiosk, diatur Admin (angka kecil tampil lebih dulu).
+  urutan        Int     @default(0)
 
   pendaftaran Pendaftaran[]
+  dokter      Dokter[]
 
+  @@index([urutan])
   @@map("Poli")
 }
 
 model Pasien {
-  norm     String    @id @db.VarChar(50)
-  nama     String    @db.VarChar(200)
-  alamat   String?   @db.VarChar(200)
-  telp     String?   @db.VarChar(30)
-  tgllahir DateTime? @db.Date
+  norm          String    @id @db.VarChar(50)
+  nama          String    @db.VarChar(200)
+  alamat        String?   @db.VarChar(200)
+  telp          String?   @db.VarChar(30)
+  tgllahir      DateTime? @db.Date
+  nik           String?   @unique @db.VarChar(16)
+  no_bpjs       String?   @unique @db.VarChar(13)
+  // L = laki-laki, P = perempuan
+  jenis_kelamin String?   @db.Char(1)
 
   pendaftaran Pendaftaran[]
 
@@ -42,46 +63,81 @@ model Pasien {
 }
 
 model Dokter {
-  kodedokter  String @id @db.VarChar(50)
-  namadokter  String @db.VarChar(40)
+  kodedokter   String  @id @db.VarChar(50)
+  namadokter   String  @db.VarChar(40)
   spesialisasi String? @db.VarChar(30)
-  aktif       Int    @db.TinyInt
+  // 1 = hadir, 0 = tidak hadir
+  aktif        Int     @db.TinyInt
+  kode_poli    String? @db.VarChar(20)
 
+  poliRef     Poli?          @relation(fields: [kode_poli], references: [kode_poli], onUpdate: Cascade, onDelete: SetNull)
+  jadwal      JadwalDokter[]
   pendaftaran Pendaftaran[]
 
+  @@index([kode_poli])
   @@map("Dokter")
 }
 
+model JadwalDokter {
+  id          Int    @id @default(autoincrement())
+  kodedokter  String @db.VarChar(50)
+  // 1 = Senin ... 7 = Minggu
+  hari        Int    @db.TinyInt
+  // Format jam HH:MM (WIB), contoh 08:00
+  jam_mulai   String @db.VarChar(5)
+  jam_selesai String @db.VarChar(5)
+  kuota       Int?
+
+  dokter Dokter @relation(fields: [kodedokter], references: [kodedokter], onUpdate: Cascade, onDelete: Cascade)
+
+  @@unique([kodedokter, hari, jam_mulai])
+  @@index([hari])
+  @@map("Jadwal_Dokter")
+}
+
 model Pendaftaran {
-  noindex            Int      @id @default(autoincrement())
-  tiketreg           String   @db.VarChar(50)
+  noindex            Int       @id @default(autoincrement())
+  tiketreg           String    @db.VarChar(50)
   noantripoli        Int
-  tanggalberobat     DateTime @db.Date
-  norm               String?  @db.VarChar(50)
-  poli               String?  @db.VarChar(20)
-  dokter             String?  @db.VarChar(50)
-  jamdatang          String?  @db.VarChar(50)
-  jenisantrian       String?  @db.VarChar(50)
-  status_pendaftaran String   @db.VarChar(30)
+  tanggalberobat     DateTime  @db.Date
+  norm               String?   @db.VarChar(50)
+  poli               String?   @db.VarChar(20)
+  dokter             String?   @db.VarChar(50)
+  jamdatang          String?   @db.VarChar(50)
+  jenisantrian       String?   @db.VarChar(50)
+  status_pendaftaran String    @db.VarChar(30)
+  // Kode unik lintas hari, contoh 20261128-A-033; kunci relasi ke Task_Antrian.
+  kodebooking        String    @unique @db.VarChar(50)
+  keterangan         String?   @db.VarChar(255)
+  // Petugas dan loket yang memanggil/melayani pasien.
+  petugas            String?   @db.VarChar(50)
+  loket              Int?
+  waktu_dipanggil    DateTime?
+  jumlah_panggil     Int       @default(0)
 
-  pasien  Pasien? @relation(fields: [norm], references: [norm], onUpdate: NoAction, onDelete: NoAction)
-  poliRef Poli?   @relation(fields: [poli], references: [kode_poli], onUpdate: NoAction, onDelete: NoAction)
-  dokterRef Dokter? @relation(fields: [dokter], references: [kodedokter], onUpdate: NoAction, onDelete: NoAction)
-  task    TaskAntrian?
+  pasien     Pasien?      @relation(fields: [norm], references: [norm], onUpdate: NoAction, onDelete: NoAction)
+  poliRef    Poli?        @relation(fields: [poli], references: [kode_poli], onUpdate: NoAction, onDelete: NoAction)
+  dokterRef  Dokter?      @relation(fields: [dokter], references: [kodedokter], onUpdate: NoAction, onDelete: NoAction)
+  petugasRef User?        @relation(fields: [petugas], references: [login], onUpdate: Cascade, onDelete: SetNull)
+  task       TaskAntrian?
 
-  // tiketreg boleh berulang di tanggal berbeda (misal A-01 setiap hari),
+  // tiketreg boleh berulang di tanggal berbeda (misal A-001 setiap hari),
   // tetapi tetap unik dalam satu hari agar histori tidak perlu dihapus.
   @@unique([tiketreg, tanggalberobat])
-  @@index([tanggalberobat, poli, noantripoli])
+  @@unique([poli, tanggalberobat, noantripoli])
   @@index([tanggalberobat, poli, status_pendaftaran])
+  @@index([tanggalberobat, status_pendaftaran])
   @@index([norm])
   @@index([dokter])
+  @@index([petugas])
   @@map("Pendaftaran")
 }
 
+// task1 = tiket diambil, task2 = selesai didaftarkan di loket.
+// task3-task7 (poli, dokter, farmasi) disiapkan untuk integrasi dengan sistem RS.
 model TaskAntrian {
-  kodebooking String   @db.VarChar(50)
-  tanggal     DateTime @db.Date
+  kodebooking String    @id @db.VarChar(50)
+  tanggal     DateTime  @db.Date
   task1       DateTime?
   task2       DateTime?
   task3       DateTime?
@@ -90,8 +146,8 @@ model TaskAntrian {
   task6       DateTime?
   task7       DateTime?
 
-  pendaftaran Pendaftaran @relation(fields: [kodebooking, tanggal], references: [tiketreg, tanggalberobat], onUpdate: Cascade, onDelete: Cascade)
+  pendaftaran Pendaftaran @relation(fields: [kodebooking], references: [kodebooking], onUpdate: Cascade, onDelete: Cascade)
 
-  @@id([kodebooking, tanggal])
+  @@index([tanggal])
   @@map("Task_Antrian")
 }
