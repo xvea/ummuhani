@@ -33,6 +33,26 @@ export function nextUrutan(maxUrutan) {
   return (Number.isInteger(maxUrutan) ? maxUrutan : 0) + 1;
 }
 
+// Jenis antrian disimpan seragam: BPJS atau UMUM (data lama "Umum" tetap dikenali).
+export const JENIS_ANTRIAN = Object.freeze(['BPJS', 'UMUM']);
+
+export function normalizeJenisAntrian(value) {
+  if (value === undefined || value === null || value === '') return 'UMUM';
+  const jenis = String(value).trim().toUpperCase();
+  return JENIS_ANTRIAN.includes(jenis) ? jenis : null;
+}
+
+// Kuota tiket per hari (Keputusan 10): jumlah kuota jadwal dokter yang hadir hari ini dan
+// kuota poli dari Admin. Bila keduanya ada, dipakai yang lebih kecil; bila tidak ada, tanpa batas (null).
+export function kuotaHariIni(kuotaPoli, jadwalHadir = []) {
+  const batas = [];
+  if (Number.isInteger(kuotaPoli) && kuotaPoli > 0) batas.push(kuotaPoli);
+  if (jadwalHadir.length && jadwalHadir.every((jadwal) => Number.isInteger(jadwal.kuota) && jadwal.kuota > 0)) {
+    batas.push(jadwalHadir.reduce((total, jadwal) => total + jadwal.kuota, 0));
+  }
+  return batas.length ? Math.min(...batas) : null;
+}
+
 export function assertQueueStatus(actual, expected, message, statusCode = 400) {
   if (actual !== expected) throw new AppError(statusCode, message, { actual, expected });
 }

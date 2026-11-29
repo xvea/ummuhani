@@ -81,7 +81,11 @@ pnpm dev
 
 Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` → `called` → `done` atau `skipped`):
 
-1. Kiosk memanggil `GET /api/poli` (poli Buka dulu, lalu urutan dari Admin), lalu `POST /api/antrian`. Poli tutup ditolak (`POLI_CLOSED`).
+1. Kiosk memanggil `GET /api/kiosk` (publik, tanpa data pasien): jumlah antrian menunggu BPJS/UMUM dan daftar poli (Buka dulu, lalu urutan dari Admin) beserta dokter, jadwal praktik hari ini, kuota, dan sisa kuota. Tiket diambil lewat `POST /api/antrian` dengan `{ poli, jenisantrian, kunci }`:
+   - `jenisantrian` disimpan `BPJS` atau `UMUM` (nilai lain ditolak 400).
+   - Poli tutup ditolak (`POLI_CLOSED`). Poli yang kuota hari ini habis ditolak (`POLI_FULL`). Kuota = jumlah kuota jadwal dokter yang hadir hari ini dan kuota poli; bila keduanya ada, dipakai yang lebih kecil.
+   - `kunci` (8–64 huruf/angka/tanda minus) dibuat Kiosk sekali untuk setiap pasien. Permintaan berulang dengan kunci yang sama dalam 2 menit mengembalikan tiket yang sama (200), sehingga sentuhan ganda tidak membuat dua tiket.
+   - Respons memuat `sisa_antrian`: jumlah tiket yang masih menunggu di depan pada antrean loket bersama.
 2. Nomor tiket = huruf antrian poli + 3 digit, contoh `A-033`, dihitung per poli per tanggal. `kodebooking` (contoh `20261128-A-033`) unik lintas hari dan menjadi kunci ke `Task_Antrian`.
 3. Petugas loket memanggil (`POST /api/antrian/panggil`); waktu dipanggil, petugas, dan nomor loket dicatat. Panggil ulang menambah jumlah panggilan.
 4. Selesai (`POST /api/antrian/:tiketreg/selesai`) mencatat `task2`; Lewati (`/lewati`) mengubah status menjadi `skipped`.

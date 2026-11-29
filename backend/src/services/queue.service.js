@@ -1,14 +1,15 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
 import { dateFromQuery, todayDate, jakartaDateString, prismaDate } from '../utils/date.js';
-import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus } from '../utils/queue-rules.js';
+import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus, normalizeJenisAntrian } from '../utils/queue-rules.js';
 import { catatTask, TASK } from './task-antrian.service.js';
+import { jadwalHariIni, kuotaPoli } from './kiosk.service.js';
 
 export { QUEUE_STATUS, makeTicket };
 
 const queueInclude = {
   task: true,
-  poliRef: { select: { kode_poli: true, poli: true, aktifonline: true, deskripsi: true } },
+  poliRef: { select: { kode_poli: true, poli: true, aktifonline: true, deskripsi: true, lokasi: true, huruf_antrian: true } },
   pasien: { select: { norm: true, nama: true } },
   dokterRef: { select: { kodedokter: true, namadokter: true, spesialisasi: true, aktif: true } }
 };
@@ -36,6 +37,8 @@ async function fetchQueue(tiketreg, tanggalberobat) {
 
 export async function createQueue({ poliCode, norm = null, dokter = null, jenisantrian = null, jamdatang = null }) {
   if (typeof poliCode !== 'string' || !poliCode.trim()) throw new AppError(400, 'poli wajib diisi');
+  const jenis = normalizeJenisAntrian(jenisantrian);
+  if (!jenis) throw new AppError(400, 'jenisantrian harus BPJS atau UMUM', { fields: { jenisantrian: 'harus BPJS atau UMUM' } });
   const code = poliCode.trim().toUpperCase();
   const poli = await prisma.poli.findUnique({ where: { kode_poli: code } });
   if (!poli) throw new AppError(404, 'Poli tidak ditemukan');
@@ -59,12 +62,19 @@ export async function createQueue({ poliCode, norm = null, dokter = null, jenisa
         // Kunci baris poli selama nomor dihitung: tiket untuk poli yang sama dibuat bergiliran
         // sehingga beberapa Kiosk yang menekan bersamaan tidak saling mengunci (deadlock)
         // dan tidak mendapat nomor ganda. Status buka/tutup juga dicek ulang di dalam kunci.
-        const locked = await tx.$queryRaw`SELECT aktifonline FROM Poli WHERE kode_poli = ${code} FOR UPDATE`;
+        const locked = await tx.$queryRaw`SELECT aktifonline, kuota FROM Poli WHERE kode_poli = ${code} FOR UPDATE`;
         if (Number(locked[0]?.aktifonline) !== 1) throw new AppError(409, 'Poli sedang tutup', { code: 'POLI_CLOSED' });
         const last = await tx.pendaftaran.findFirst({
           where: { tanggalberobat: date, poli: code },
           orderBy: { noantripoli: 'desc' }, select: { noantripoli: true }
         });
+        // Poli Penuh (SRS FR-02, Keputusan 10): kuota hari ini dari jadwal dokter yang hadir dan kuota poli.
+        const kuotaRaw = locked[0]?.kuota;
+        const kuota = kuotaPoli({ kuota: kuotaRaw === null || kuotaRaw === undefined ? null : Number(kuotaRaw) }, await jadwalHariIni(tx, code));
+        if (kuota !== null) {
+          const terpakai = await tx.pendaftaran.count({ where: { tanggalberobat: date, poli: code } });
+          if (terpakai >= kuota) throw new AppError(409, 'Kuota antrian poli hari ini sudah penuh', { code: 'POLI_FULL', kuota });
+        }
         const number = (last?.noantripoli ?? 0) + 1;
         const ticket = makeTicket(poli.huruf_antrian, number);
         const kodebooking = makeKodebooking(tanggalLokal, ticket);
@@ -73,7 +83,7 @@ export async function createQueue({ poliCode, norm = null, dokter = null, jenisa
             tiketreg: ticket, kodebooking, noantripoli: number, tanggalberobat: date,
             norm: norm || null, poli: code, dokter: dokter || null,
             jamdatang: jamdatang || new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Jakarta', hour12: false }),
-            jenisantrian: jenisantrian || 'Umum', status_pendaftaran: QUEUE_STATUS.WAITING
+            jenisantrian: jenis, status_pendaftaran: QUEUE_STATUS.WAITING
           }
         });
         await tx.taskAntrian.create({ data: { kodebooking, tanggal: date, task1: new Date() } });
@@ -90,7 +100,42 @@ export async function createQueue({ poliCode, norm = null, dokter = null, jenisa
     }
   }
   const fullQueue = await fetchQueue(registration.tiketreg, date);
-  return { ...fullQueue, nomor_tiket: fullQueue.tiketreg, tanggal_lokal: tanggalLokal };
+  // Antrean loket bersama untuk semua poli (Keputusan 3): yang menunggu di depan = tiket menunggu yang diambil lebih dulu.
+  const sisaAntrian = await prisma.pendaftaran.count({
+    where: { tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.WAITING, noindex: { lt: fullQueue.noindex } }
+  });
+  return { ...fullQueue, nomor_tiket: fullQueue.tiketreg, tanggal_lokal: tanggalLokal, sisa_antrian: sisaAntrian };
+}
+
+// Pengaman sentuhan ganda di Kiosk (B14): permintaan dengan kunci yang sama dalam 2 menit
+// mendapat tiket yang sama, bukan tiket baru. Kunci dibuat Kiosk sekali untuk setiap pasien.
+const MASA_KUNCI_MS = 2 * 60 * 1000;
+const permintaanKiosk = new Map();
+
+export function isValidKunciPermintaan(value) {
+  return typeof value === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(value);
+}
+
+export async function createQueueOnce(kunci, params) {
+  if (kunci === undefined || kunci === null || kunci === '') return { queue: await createQueue(params), ulang: false };
+  if (!isValidKunciPermintaan(kunci)) throw new AppError(400, 'Kunci permintaan tidak valid');
+  const sekarang = Date.now();
+  for (const [key, value] of permintaanKiosk) if (value.kedaluwarsa <= sekarang) permintaanKiosk.delete(key);
+  const sebelumnya = permintaanKiosk.get(kunci);
+  if (sebelumnya) return { queue: await sebelumnya.promise, ulang: true };
+  const promise = createQueue(params);
+  permintaanKiosk.set(kunci, { promise, kedaluwarsa: sekarang + MASA_KUNCI_MS });
+  try {
+    return { queue: await promise, ulang: false };
+  } catch (error) {
+    // Bila gagal (misalnya poli tutup), pasien boleh mencoba lagi dengan kunci yang sama.
+    permintaanKiosk.delete(kunci);
+    throw error;
+  }
+}
+
+export function resetPermintaanKiosk() {
+  permintaanKiosk.clear();
 }
 
 export async function listQueues({ poliCode, status, date, user }) {

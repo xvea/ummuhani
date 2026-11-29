@@ -8,13 +8,15 @@ function broadcast(req, result) {
 }
 
 export async function create(req, res) {
-  const queue = await service.createQueue({
+  const { queue, ulang } = await service.createQueueOnce(req.body.kunci, {
     poliCode: req.body.poli,
     norm: req.body.norm || null,
     dokter: req.body.dokter || null,
     jenisantrian: req.body.jenisantrian || null,
     jamdatang: req.body.jamdatang || null
   });
+  // Sentuhan ganda: kembalikan tiket yang sama tanpa menyiarkan tiket baru.
+  if (ulang) return ok(res, queue, 200);
   broadcast(req, { queue, actionType: 'create' });
   return ok(res, queue, 201);
 }

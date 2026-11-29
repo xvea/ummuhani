@@ -7,6 +7,7 @@ import adminPoliRoutes from './routes/admin-poli.routes.js';
 import adminUsersRoutes from './routes/admin-users.routes.js';
 import adminReportsRoutes from './routes/admin-reports.routes.js';
 import queueRoutes from './routes/queue.routes.js';
+import kioskRoutes from './routes/kiosk.routes.js';
 import patientRoutes from './routes/patient.routes.js';
 import audioRoutes from './routes/audio.routes.js';
 import { notFound, errorHandler } from './middlewares/error.js';
@@ -42,6 +43,7 @@ export function createApp() {
   app.use('/api/admin/users', adminUsersRoutes);
   app.use('/api/admin/rekap', adminReportsRoutes);
   app.use('/api/antrian', queueRoutes);
+  app.use('/api/kiosk', kioskRoutes);
   app.use('/api/pasien', patientRoutes);
   app.use('/api/patients', patientRoutes);
   app.use('/api/logs', audioRoutes);
