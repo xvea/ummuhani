@@ -79,7 +79,7 @@ pnpm dev
 
 ## 5. Alur antrian
 
-Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` → `called` → `done` atau `skipped`):
+Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` → `called` → `done` atau `skipped`, ditambah `cancelled` = Batal untuk nomor yang dilewati berulang kali):
 
 1. Kiosk memanggil `GET /api/kiosk` (publik, tanpa data pasien): jumlah antrian menunggu BPJS/UMUM dan daftar poli (Buka dulu, lalu urutan dari Admin) beserta dokter, jadwal praktik hari ini, kuota, dan sisa kuota. Tiket diambil lewat `POST /api/antrian` dengan `{ poli, jenisantrian, kunci }`:
    - `jenisantrian` disimpan `BPJS` atau `UMUM` (nilai lain ditolak 400).
@@ -91,7 +91,10 @@ Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` 
    - Satu loket hanya punya satu antrian aktif: selama masih ada nomor yang dipanggil, Panggil berikutnya ditolak (409) sampai nomor itu Selesai atau Dilewati.
    - Beberapa loket yang menekan Panggil bersamaan selalu mendapat nomor berbeda; bila tinggal satu tiket, loket yang lain menerima "Tidak ada antrian menunggu".
    - Panggil Ulang, Lewati, dan Selesai hanya bisa dilakukan loket yang memanggil nomor tersebut (atau petugas yang memanggilnya bila nomor loketnya dipindah Admin); loket lain menerima 403 "Antrian A-001 sedang dilayani Loket 01".
-4. Selesai (`POST /api/antrian/:tiketreg/selesai`) mencatat `task3`; Lewati (`/lewati`) mengubah status menjadi `skipped`.
+   - **Nomor yang dilewati** (`POST /api/antrian/:tiketreg/lewati`) tidak langsung hilang. Setelah `ANTRIAN_KEMBALI_SETELAH` pasien lain dipanggil (bawaan 3, Panggil Ulang tidak dihitung), nomor itu otomatis kembali `waiting` di urutan aslinya, jadi biasanya menjadi nomor berikutnya. Setelah dilewati `ANTRIAN_MAKS_LEWATI` kali (bawaan 2), statusnya `cancelled` (Batal) dan tidak kembali lagi. `GET /api/antrian` menambahkan `kembali_dalam` (sisa pasien sebelum kembali) dan `maks_lewati` pada nomor yang dilewati.
+   - **Panggil langsung** (`POST /api/antrian/:tiketreg/panggil-langsung`): bila pasien yang nomornya dilewati datang ke loket, petugas loket mana pun bisa langsung memanggil nomor itu (status Dilewati, atau sudah kembali menunggu setelah dilewati). Nomor Batal tidak bisa dipanggil lagi.
+   - Saat nomor yang pernah dilewati dipanggil lagi, `task2` diganti dengan waktu panggilan itu, karena pelayanan loket baru dimulai saat pasien datang.
+4. Selesai (`POST /api/antrian/:tiketreg/selesai`) mencatat `task3`; Lewati (`/lewati`) mengubah status menjadi `skipped`, atau `cancelled` (Batal) bila sudah mencapai batas lewati.
 5. Display mengambil data awal dari `GET /api/antrian/display` (publik, tanpa data pasien): `panggilanTerakhir` (nomor terbaru yang sedang dipanggil + loket), `loket` (setiap loket petugas aktif dan nomor yang sedang dilayaninya; `antrian: null` = loket siap), `totalMenunggu` (antrean loket bersama), dan ringkasan `polies`. Setelah itu Display mendengarkan event Socket.io `queue:update`, `queue:tts`, dan `poli:update`. Kalimat panggilan hanya menyebut nomor dan loket, contoh "Nomor antrian A-033, silakan menuju Loket 01".
 6. Admin memakai `/api/admin/poli`, `/api/admin/users`, dan `/api/admin/rekap`.
 

@@ -5,7 +5,8 @@ import { AppError } from '../utils/http.js';
 // task2 = dipanggil ke loket (akhir tunggu admisi / mulai layan admisi),
 // task3 = selesai di loket (akhir layan admisi / mulai tunggu poli).
 // task4-task7 (poli, dokter, farmasi) diisi SIMRS rumah sakit saat integrasi.
-// Antrian yang dilewati berstatus skipped (dikirim sebagai task 99 ke BPJS saat integrasi).
+// Nomor yang dilewati (skipped) bisa dipanggil lagi; task2 lalu diganti dengan panggilan baru karena pelayanan loket
+// baru dimulai saat pasien datang. Nomor Batal (cancelled) setara task 99 (tidak hadir/batal) saat integrasi.
 export const TASK = Object.freeze({
   TIKET_DIAMBIL: 1,
   DIPANGGIL: 2,
@@ -32,18 +33,18 @@ export function taskFieldFor(taskKe) {
  * Mencatat waktu Task_Antrian di dalam transaksi Prisma yang sedang berjalan.
  * Hanya waktu pertama yang disimpan, sehingga pencatatan ulang tidak menimpa data.
  */
-export async function catatTask(tx, kodebooking, taskKe, waktu = new Date()) {
+export async function catatTask(tx, kodebooking, taskKe, waktu = new Date(), { timpa = false } = {}) {
   if (!kodebooking) throw new AppError(400, 'kodebooking wajib diisi untuk mencatat Task_Antrian');
   const field = taskFieldFor(taskKe);
   return tx.taskAntrian.updateMany({
-    where: { kodebooking, [field]: null },
+    where: timpa ? { kodebooking } : { kodebooking, [field]: null },
     data: { [field]: waktu }
   });
 }
 
 // Explicit model-like facade matching SDD Class Diagram terminology.
 export class TaskAntrian {
-  static catatTask(tx, kodebooking, taskKe, waktu = new Date()) {
-    return catatTask(tx, kodebooking, taskKe, waktu);
+  static catatTask(tx, kodebooking, taskKe, waktu = new Date(), opsi = {}) {
+    return catatTask(tx, kodebooking, taskKe, waktu, opsi);
   }
 }

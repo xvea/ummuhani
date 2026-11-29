@@ -5,6 +5,8 @@ function broadcast(req, result) {
   const socket = req.app.get('socketManager');
   socket.broadcastUpdate(result);
   if (result.actionType === 'call' || result.actionType === 'recall') socket.emitTTS(result);
+  // Nomor dilewati yang kembali ke antrean karena panggilan ini (Keputusan 21) ikut disiarkan ke semua layar.
+  for (const queue of result.kembali ?? []) socket.broadcastUpdate({ queue, actionType: 'return' });
 }
 
 export async function create(req, res) {
@@ -47,6 +49,12 @@ export async function skip(req, res) {
   return ok(res, result.queue);
 }
 
+export async function callDirect(req, res) {
+  const result = await service.callDirect(req.params.tiketreg, req.user);
+  broadcast(req, result);
+  return ok(res, result.queue);
+}
+
 export async function finish(req, res) {
   const result = await service.finish(req.params.tiketreg, req.user);
   broadcast(req, result);
@@ -68,6 +76,8 @@ export class AntrianController {
   static panggilUlang(req, res) { return recall(req, res); }
   static skip(req, res) { return skip(req, res); }
   static lewatiAntrian(req, res) { return skip(req, res); }
+  static callDirect(req, res) { return callDirect(req, res); }
+  static panggilLangsung(req, res) { return callDirect(req, res); }
   static finish(req, res) { return finish(req, res); }
   static selesaiPelayanan(req, res) { return finish(req, res); }
   static display(req, res) { return display(req, res); }

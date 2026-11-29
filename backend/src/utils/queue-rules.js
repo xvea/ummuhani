@@ -1,6 +1,25 @@
 import { AppError } from './http.js';
 
-export const QUEUE_STATUS = Object.freeze({ WAITING: 'waiting', CALLED: 'called', SKIPPED: 'skipped', DONE: 'done' });
+// Status SDD Bab 8 + Batal (Keputusan 21): `skipped` tidak lagi selalu status akhir. Nomor yang dilewati kembali
+// menjadi `waiting` setelah beberapa pasien lain dipanggil, dan menjadi `cancelled` (Batal) setelah batas lewati.
+export const QUEUE_STATUS = Object.freeze({ WAITING: 'waiting', CALLED: 'called', SKIPPED: 'skipped', DONE: 'done', CANCELLED: 'cancelled' });
+
+// Aturan nomor yang dilewati (Keputusan 21), diatur rumah sakit lewat .env Backend:
+// ANTRIAN_KEMBALI_SETELAH = jumlah pasien lain yang dipanggil sebelum nomor kembali ke antrean (bawaan 3),
+// ANTRIAN_MAKS_LEWATI     = berapa kali nomor boleh dilewati sebelum berstatus Batal (bawaan 2).
+export const ATURAN_LEWATI_BAWAAN = Object.freeze({ kembaliSetelah: 3, maksLewati: 2 });
+
+function angkaPositif(value, bawaan) {
+  const angka = Number(value);
+  return Number.isInteger(angka) && angka >= 1 && angka <= 100 ? angka : bawaan;
+}
+
+export function aturanLewati(sumber = process.env) {
+  return {
+    kembaliSetelah: angkaPositif(sumber.ANTRIAN_KEMBALI_SETELAH, ATURAN_LEWATI_BAWAAN.kembaliSetelah),
+    maksLewati: angkaPositif(sumber.ANTRIAN_MAKS_LEWATI, ATURAN_LEWATI_BAWAAN.maksLewati)
+  };
+}
 
 // Nomor tiket = huruf antrian poli + nomor 3 digit, contoh A-033 (dihitung per poli per tanggal).
 export function makeTicket(hurufAntrian, number) {

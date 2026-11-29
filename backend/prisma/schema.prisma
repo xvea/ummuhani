@@ -114,6 +114,10 @@ model Pendaftaran {
   loket              Int?
   waktu_dipanggil    DateTime?
   jumlah_panggil     Int       @default(0)
+  // Nomor yang dilewati (Keputusan 21): berapa kali dilewati dan kapan terakhir dilewati.
+  // Nomor kembali ke antrean setelah beberapa pasien lain dipanggil; setelah batas lewati statusnya Batal.
+  jumlah_lewati      Int       @default(0)
+  waktu_dilewati     DateTime?
 
   pasien     Pasien?      @relation(fields: [norm], references: [norm], onUpdate: NoAction, onDelete: NoAction)
   poliRef    Poli?        @relation(fields: [poli], references: [kode_poli], onUpdate: NoAction, onDelete: NoAction)

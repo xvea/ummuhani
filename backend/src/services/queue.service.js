@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
 import { dateFromQuery, todayDate, jakartaDateString, prismaDate } from '../utils/date.js';
-import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus, normalizeJenisAntrian, dataAntrianPublik } from '../utils/queue-rules.js';
+import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus, normalizeJenisAntrian, dataAntrianPublik, aturanLewati } from '../utils/queue-rules.js';
 import { catatTask, TASK } from './task-antrian.service.js';
 import { jadwalHariIni, kuotaPoli } from './kiosk.service.js';
 
@@ -164,64 +164,90 @@ export async function listQueues({ poliCode, status, date }) {
   if (status) where.status_pendaftaran = status;
   // Semua petugas melihat antrean bersama semua poli; poli hanya filter tampilan.
   if (poliCode) where.poli = String(poliCode).trim().toUpperCase();
-  return prisma.pendaftaran.findMany({ where, orderBy: [{ poli: 'asc' }, { noantripoli: 'asc' }], include: queueInclude });
+  const rows = await prisma.pendaftaran.findMany({ where, orderBy: [{ poli: 'asc' }, { noantripoli: 'asc' }], include: queueInclude });
+  // Nomor yang dilewati membawa hitungan: berapa pasien lagi sampai kembali ke antrean, dan batas lewati.
+  const { kembaliSetelah, maksLewati } = aturanLewati();
+  const dilewati = rows.filter((row) => row.status_pendaftaran === QUEUE_STATUS.SKIPPED && row.waktu_dilewati);
+  if (!dilewati.length) return rows;
+  const panggilan = await prisma.pendaftaran.findMany({
+    where: { tanggalberobat, waktu_dipanggil: { gt: dilewati.reduce((min, row) => (row.waktu_dilewati < min ? row.waktu_dilewati : min), dilewati[0].waktu_dilewati) } },
+    select: { noindex: true, waktu_dipanggil: true }
+  });
+  return rows.map((row) => {
+    if (!dilewati.includes(row)) return row;
+    const sudah = panggilan.filter((item) => item.noindex !== row.noindex && item.waktu_dipanggil > row.waktu_dilewati).length;
+    return { ...row, kembali_dalam: Math.max(0, kembaliSetelah - sudah), maks_lewati: maksLewati };
+  });
 }
 
-// Panggil Berikutnya (AD #3): tiket menunggu yang diambil paling awal dari semua poli.
-// `poliCode` opsional, hanya dipakai bila petugas sengaja memfilter satu poli.
-export async function callNext({ poliCode = null, user }) {
-  const poli = poliCode ? String(poliCode).trim().toUpperCase() : null;
-  if (poli && !(await prisma.poli.findUnique({ where: { kode_poli: poli }, select: { kode_poli: true } }))) {
-    throw new AppError(404, 'Poli tidak ditemukan');
-  }
+// Mengunci akun petugas lalu memastikan loketnya tidak sedang punya antrian aktif.
+// Dua klik bersamaan dari loket yang sama diproses bergiliran, sehingga yang kedua melihat antrian dari klik pertama.
+async function pastikanLoketKosong(tx, user, date) {
   const loket = nomorLoket(user);
   const login = user?.login ?? null;
-  const tanggal = jakartaDateString();
-  const date = prismaDate(tanggal);
+  if (login) await tx.$queryRaw`SELECT login FROM \`User\` WHERE login = ${login} FOR UPDATE`;
+  const aktif = await tx.pendaftaran.findFirst({
+    where: {
+      tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.CALLED,
+      OR: [...(loket !== null ? [{ loket }] : []), ...(login ? [{ petugas: login }] : [])]
+    },
+    select: { tiketreg: true }
+  });
+  if (aktif) {
+    throw new AppError(409, 'Masih ada antrean yang sedang dipanggil; selesaikan, recall, atau lewati antrean tersebut terlebih dahulu', { tiketreg: aktif.tiketreg });
+  }
+}
+
+// Mengubah satu antrian menjadi `called` untuk loket ini dan mencatat task2.
+// Nomor yang pernah dilewati: task2 diganti dengan panggilan ini, karena pelayanan loket baru dimulai saat pasien datang.
+async function tandaiDipanggil(tx, row, user, statusAwal) {
+  const waktu = new Date();
+  const changed = await tx.pendaftaran.updateMany({
+    where: { noindex: row.noindex, status_pendaftaran: { in: statusAwal } },
+    data: {
+      status_pendaftaran: QUEUE_STATUS.CALLED,
+      waktu_dipanggil: waktu,
+      jumlah_panggil: 1,
+      petugas: user?.login ?? null,
+      loket: nomorLoket(user)
+    }
+  });
+  if (changed.count !== 1) throw new AppError(409, 'Antrian baru saja diproses petugas lain; silakan ulangi');
+  await catatTask(tx, row.kodebooking, TASK.DIPANGGIL, waktu, { timpa: row.jumlah_lewati > 0 });
+}
+
+// Setiap ada pasien dipanggil, nomor yang dilewati diperiksa: bila sudah ada N pasien lain dipanggil sejak nomor itu
+// dilewati (N = ANTRIAN_KEMBALI_SETELAH), nomor kembali menunggu di urutan aslinya. Panggil Ulang tidak dihitung.
+async function kembalikanNomorDilewati(tx, date) {
+  const { kembaliSetelah } = aturanLewati();
+  const dilewati = await tx.pendaftaran.findMany({
+    where: { tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.SKIPPED, waktu_dilewati: { not: null } },
+    select: { noindex: true, tiketreg: true, waktu_dilewati: true }
+  });
+  const kembali = [];
+  for (const row of dilewati) {
+    const dipanggil = await tx.pendaftaran.count({
+      where: { tanggalberobat: date, noindex: { not: row.noindex }, waktu_dipanggil: { gt: row.waktu_dilewati } }
+    });
+    if (dipanggil < kembaliSetelah) continue;
+    const changed = await tx.pendaftaran.updateMany({
+      where: { noindex: row.noindex, status_pendaftaran: QUEUE_STATUS.SKIPPED },
+      data: { status_pendaftaran: QUEUE_STATUS.WAITING }
+    });
+    if (changed.count === 1) kembali.push(row.tiketreg);
+  }
+  return kembali;
+}
+
+// Menjalankan panggilan di dalam transaksi; konflik/deadlock dari database diulang dengan jeda singkat.
+async function jalankanPanggilan(langkah) {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      const updated = await prisma.$transaction(async (tx) => {
-        // Kunci akun petugas: dua klik bersamaan dari loket yang sama diproses bergiliran,
-        // sehingga yang kedua melihat antrian aktif dari klik pertama.
-        if (login) await tx.$queryRaw`SELECT login FROM \`User\` WHERE login = ${login} FOR UPDATE`;
-        const aktif = await tx.pendaftaran.findFirst({
-          where: {
-            tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.CALLED,
-            OR: [...(loket !== null ? [{ loket }] : []), ...(login ? [{ petugas: login }] : [])]
-          },
-          select: { tiketreg: true }
-        });
-        if (aktif) {
-          throw new AppError(409, 'Masih ada antrean yang sedang dipanggil; selesaikan, recall, atau lewati antrean tersebut terlebih dahulu', { tiketreg: aktif.tiketreg });
-        }
-        // SKIP LOCKED: tiket yang sedang diambil loket lain dilewati, jadi beberapa loket yang menekan
-        // bersamaan langsung mendapat tiket berbeda tanpa saling menunggu atau gagal.
-        const kandidat = poli
-          ? await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' AND poli = ${poli} ORDER BY noindex ASC LIMIT 1 FOR UPDATE SKIP LOCKED`
-          : await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' ORDER BY noindex ASC LIMIT 1 FOR UPDATE SKIP LOCKED`;
-        if (!kandidat.length) throw new AppError(404, 'Tidak ada antrian menunggu', { code: 'QUEUE_EMPTY' });
-        const noindex = Number(kandidat[0].noindex);
-        const queue = await tx.pendaftaran.findUnique({
-          where: { noindex }, select: { noindex: true, tiketreg: true, kodebooking: true, tanggalberobat: true }
-        });
-        // Waktu dipanggil, petugas, dan loket dicatat untuk rekap waktu tunggu dan durasi layanan loket.
-        const changed = await tx.pendaftaran.updateMany({
-          where: { noindex, status_pendaftaran: QUEUE_STATUS.WAITING },
-          data: {
-            status_pendaftaran: QUEUE_STATUS.CALLED,
-            waktu_dipanggil: new Date(),
-            jumlah_panggil: 1,
-            petugas: login,
-            loket
-          }
-        });
-        if (changed.count !== 1) throw new AppError(409, 'Antrian baru saja diproses petugas lain; silakan ulangi');
-        await catatTask(tx, queue.kodebooking, TASK.DIPANGGIL);
-        return queue;
-      }, { maxWait: 10000, timeout: 10000 });
-      return actionResult(await fetchQueue(updated.tiketreg, updated.tanggalberobat), 'call');
+      const { row, kembali } = await prisma.$transaction(langkah, { maxWait: 10000, timeout: 10000 });
+      const queue = await fetchQueue(row.tiketreg, row.tanggalberobat);
+      const nomorKembali = await Promise.all(kembali.map((tiketreg) => fetchQueue(tiketreg, row.tanggalberobat)));
+      return { queue, actionType: 'call', kembali: nomorKembali };
     } catch (error) {
-      // Cadangan bila database tetap melaporkan konflik/deadlock: ulangi dengan jeda singkat.
       if (error.code === 'P2034' && attempt < 3) {
         await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
         continue;
@@ -229,6 +255,56 @@ export async function callNext({ poliCode = null, user }) {
       throw error;
     }
   }
+}
+
+const kolomPanggil = { noindex: true, tiketreg: true, kodebooking: true, tanggalberobat: true, status_pendaftaran: true, jumlah_lewati: true };
+
+// Panggil Berikutnya (AD #3): tiket menunggu yang diambil paling awal dari semua poli.
+// `poliCode` opsional, hanya dipakai bila petugas sengaja memfilter satu poli.
+// Hasil `kembali` = nomor dilewati yang kembali ke antrean karena panggilan ini (disiarkan ke semua layar).
+export async function callNext({ poliCode = null, user }) {
+  const poli = poliCode ? String(poliCode).trim().toUpperCase() : null;
+  if (poli && !(await prisma.poli.findUnique({ where: { kode_poli: poli }, select: { kode_poli: true } }))) {
+    throw new AppError(404, 'Poli tidak ditemukan');
+  }
+  const tanggal = jakartaDateString();
+  const date = prismaDate(tanggal);
+  return jalankanPanggilan(async (tx) => {
+    await pastikanLoketKosong(tx, user, date);
+    // SKIP LOCKED: tiket yang sedang diambil loket lain dilewati, jadi beberapa loket yang menekan
+    // bersamaan langsung mendapat tiket berbeda tanpa saling menunggu atau gagal.
+    const kandidat = poli
+      ? await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' AND poli = ${poli} ORDER BY noindex ASC LIMIT 1 FOR UPDATE SKIP LOCKED`
+      : await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' ORDER BY noindex ASC LIMIT 1 FOR UPDATE SKIP LOCKED`;
+    if (!kandidat.length) {
+      const dilewati = await tx.pendaftaran.count({ where: { tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.SKIPPED } });
+      throw new AppError(404, 'Tidak ada antrian menunggu', { code: 'QUEUE_EMPTY', dilewati });
+    }
+    const row = await tx.pendaftaran.findUnique({ where: { noindex: Number(kandidat[0].noindex) }, select: kolomPanggil });
+    await tandaiDipanggil(tx, row, user, [QUEUE_STATUS.WAITING]);
+    return { row, kembali: await kembalikanNomorDilewati(tx, date) };
+  });
+}
+
+// Panggil langsung (Keputusan 21): pasien yang nomornya dilewati datang ke loket. Bisa dari loket mana pun,
+// untuk nomor berstatus Dilewati atau yang sudah kembali menunggu setelah dilewati. Nomor Batal tidak bisa dipanggil lagi.
+export async function callDirect(tiketreg, user, date = todayDate()) {
+  const awal = await fetchQueue(tiketreg, date);
+  return jalankanPanggilan(async (tx) => {
+    await pastikanLoketKosong(tx, user, date);
+    await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE noindex = ${awal.noindex} FOR UPDATE`;
+    const row = await tx.pendaftaran.findUnique({ where: { noindex: awal.noindex }, select: kolomPanggil });
+    if (row.status_pendaftaran === QUEUE_STATUS.CANCELLED) {
+      throw new AppError(409, `Nomor ${tiketreg} sudah Batal karena dilewati ${row.jumlah_lewati} kali`, { tiketreg });
+    }
+    const bolehDipanggil = row.status_pendaftaran === QUEUE_STATUS.SKIPPED
+      || (row.status_pendaftaran === QUEUE_STATUS.WAITING && row.jumlah_lewati > 0);
+    if (!bolehDipanggil) {
+      throw new AppError(409, 'Hanya nomor yang dilewati yang bisa dipanggil langsung', { tiketreg, status: row.status_pendaftaran });
+    }
+    await tandaiDipanggil(tx, row, user, [QUEUE_STATUS.SKIPPED, QUEUE_STATUS.WAITING]);
+    return { row, kembali: await kembalikanNomorDilewati(tx, date) };
+  });
 }
 
 export async function recall(tiketreg, user, date = todayDate()) {
@@ -244,16 +320,25 @@ export async function recall(tiketreg, user, date = todayDate()) {
   return actionResult(await fetchQueue(tiketreg, date), 'recall');
 }
 
+// Lewati (AD #6): pasien tidak datang setelah dipanggil. Dilewati pertama → `skipped` (kembali ke antrean setelah
+// beberapa pasien lain dipanggil); setelah batas lewati (ANTRIAN_MAKS_LEWATI) → `cancelled` (Batal, status akhir).
 export async function skip(tiketreg, user, date = todayDate()) {
   const queue = await fetchQueue(tiketreg, date);
   assertMilikLoket(queue, user);
   assertQueueStatus(queue.status_pendaftaran, QUEUE_STATUS.CALLED, 'Antrian hanya dapat dilewati setelah dipanggil');
+  const { maksLewati } = aturanLewati();
+  const jumlahLewati = queue.jumlah_lewati + 1;
+  const batal = jumlahLewati >= maksLewati;
   const changed = await prisma.pendaftaran.updateMany({
     where: { noindex: queue.noindex, status_pendaftaran: QUEUE_STATUS.CALLED },
-    data: { status_pendaftaran: QUEUE_STATUS.SKIPPED }
+    data: {
+      status_pendaftaran: batal ? QUEUE_STATUS.CANCELLED : QUEUE_STATUS.SKIPPED,
+      jumlah_lewati: jumlahLewati,
+      waktu_dilewati: new Date()
+    }
   });
   if (changed.count !== 1) throw new AppError(409, 'Status antrian berubah; muat ulang data dan coba lagi');
-  return actionResult(await fetchQueue(tiketreg, date), 'skip');
+  return actionResult(await fetchQueue(tiketreg, date), batal ? 'cancel' : 'skip');
 }
 
 export async function finish(tiketreg, user, date = todayDate()) {
@@ -276,6 +361,8 @@ export async function finish(tiketreg, user, date = todayDate()) {
 // - loket: setiap loket petugas aktif beserta nomor yang sedang dilayani (null = loket siap),
 // - totalMenunggu: pasien yang masih menunggu di antrean loket bersama semua poli,
 // - polies: ringkasan per poli (dipakai halaman lama, tetap tanpa data pasien).
+const HITUNGAN_KOSONG = Object.freeze({ totalAntrianHariIni: 0, totalMenunggu: 0, totalDipanggil: 0, totalDilewati: 0, totalSelesai: 0, totalBatal: 0 });
+
 export async function getDisplayState(poliCode) {
   if (poliCode) poliCode = String(poliCode).trim().toUpperCase();
   const date = todayDate();
@@ -301,7 +388,7 @@ export async function getDisplayState(poliCode) {
   let totalMenunggu = 0;
   for (const row of counts) {
     if (!row.poli) continue;
-    const values = countsByPoli.get(row.poli) ?? { totalAntrianHariIni: 0, totalMenunggu: 0, totalDipanggil: 0, totalDilewati: 0, totalSelesai: 0 };
+    const values = countsByPoli.get(row.poli) ?? { ...HITUNGAN_KOSONG };
     values.totalAntrianHariIni += row._count._all;
     if (row.status_pendaftaran === QUEUE_STATUS.WAITING) {
       values.totalMenunggu += row._count._all;
@@ -310,6 +397,7 @@ export async function getDisplayState(poliCode) {
     if (row.status_pendaftaran === QUEUE_STATUS.CALLED) values.totalDipanggil += row._count._all;
     if (row.status_pendaftaran === QUEUE_STATUS.SKIPPED) values.totalDilewati += row._count._all;
     if (row.status_pendaftaran === QUEUE_STATUS.DONE) values.totalSelesai += row._count._all;
+    if (row.status_pendaftaran === QUEUE_STATUS.CANCELLED) values.totalBatal += row._count._all;
     countsByPoli.set(row.poli, values);
   }
   // Loket = nomor loket akun petugas aktif, ditambah loket yang sedang melayani walaupun akunnya sudah berubah.
@@ -329,7 +417,7 @@ export async function getDisplayState(poliCode) {
       const current = active.find((queue) => queue.poli === poli.kode_poli);
       return {
         ...poli, currentQueue: current ? dataAntrianPublik(current) : null,
-        ...(countsByPoli.get(poli.kode_poli) ?? { totalAntrianHariIni: 0, totalMenunggu: 0, totalDipanggil: 0, totalDilewati: 0, totalSelesai: 0 })
+        ...(countsByPoli.get(poli.kode_poli) ?? { ...HITUNGAN_KOSONG })
       };
     })
   };

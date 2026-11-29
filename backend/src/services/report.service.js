@@ -38,6 +38,7 @@ export async function getReport({ tanggal, poli }) {
       menunggu: data.filter((row) => row.status_pendaftaran === 'waiting').length,
       dipanggil: data.filter((row) => row.status_pendaftaran === 'called').length,
       dilewati: data.filter((row) => row.status_pendaftaran === 'skipped').length,
+      batal: data.filter((row) => row.status_pendaftaran === 'cancelled').length,
       selesai: data.filter((row) => row.status_pendaftaran === 'done').length,
       rata_rata_tunggu_detik: average(validDurasiTunggu),
       rata_rata_pelayanan_detik: average(validDurasiLayan)
