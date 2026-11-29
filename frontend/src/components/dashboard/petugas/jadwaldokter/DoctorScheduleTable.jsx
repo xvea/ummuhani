@@ -7,16 +7,16 @@ export default function DoctorScheduleTable({ items, viewMode, onTogglePresence 
   const absentCount = items.length - presentCount
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-white bg-white/95 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
+    <div className="overflow-hidden kotak-timbul rounded-3xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-slate-200 px-6 py-4">
         <div>
           <h2 className="text-base font-black text-slate-800">Tabel Jadwal Praktik & Kehadiran Dokter</h2>
-          <p className="text-xs text-slate-500">
-            Monitoring status kehadiran real-time, jam operasional poli, dan kuota pasien
+          <p className="text-sm text-slate-600">
+            Status kehadiran dokter, jam praktik, dan kuota pasien hari ini
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-extrabold">
+        <div className="flex items-center gap-2 text-xs font-extrabold">
           <span className="rounded-full bg-emerald-100 px-3 py-1 text-[#0D631B]">• {presentCount} Hadir</span>
           <span className="rounded-full bg-red-100 px-3 py-1 text-red-700">• {absentCount} Tidak Hadir</span>
         </div>
@@ -31,21 +31,21 @@ export default function DoctorScheduleTable({ items, viewMode, onTogglePresence 
           {items.map((doc) => {
             const pct = doc.kuota > 0 ? Math.min(100, Math.round((doc.terpakai / doc.kuota) * 100)) : 0
             return (
-              <div key={doc.id} className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+              <div key={doc.id} className="kotak-timbul rounded-2xl p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-black text-slate-800">{doc.nama}</p>
-                    <p className="text-[11px] font-semibold text-slate-500">
+                    <p className="text-xs font-semibold text-slate-500">
                       {doc.spesialis} • {doc.kode}
                     </p>
                   </div>
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-[#0D631B]">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-extrabold text-[#0D631B]">
                     {doc.namaPoli}
                   </span>
                 </div>
                 <p className="mt-3 text-xs font-semibold text-slate-600">{doc.jamPraktik}</p>
                 <div className="mt-3">
-                  <div className="flex justify-between text-[11px] font-bold text-slate-600">
+                  <div className="flex justify-between text-xs font-bold text-slate-600">
                     <span>
                       {doc.terpakai}/{doc.kuota} Pasien
                     </span>
@@ -59,7 +59,7 @@ export default function DoctorScheduleTable({ items, viewMode, onTogglePresence 
                   <button
                     type="button"
                     onClick={() => onTogglePresence(doc.id)}
-                    className={`rounded-full px-3 py-1 text-[11px] font-extrabold ${
+                    className={`rounded-full px-3 py-1 text-xs font-extrabold ${
                       doc.hadir ? 'bg-[#0D631B] text-white' : 'bg-red-100 text-red-700'
                     }`}
                   >
@@ -78,8 +78,8 @@ export default function DoctorScheduleTable({ items, viewMode, onTogglePresence 
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-xs">
-            <thead className="border-b border-slate-100 bg-slate-50/80 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+          <table className="w-full min-w-[860px] text-left text-sm">
+            <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
               <tr>
                 <th className="px-5 py-3.5">Dokter & Spesialisasi</th>
                 <th className="px-4 py-3.5">Poliklinik</th>
@@ -90,29 +90,29 @@ export default function DoctorScheduleTable({ items, viewMode, onTogglePresence 
                 <th className="px-4 py-3.5">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {items.map((doc) => {
                 const pct = doc.kuota > 0 ? Math.min(100, Math.round((doc.terpakai / doc.kuota) * 100)) : 0
                 return (
-                  <tr key={doc.id} className="transition hover:bg-slate-50/70">
+                  <tr key={doc.id} className="baris-rs transition hover:bg-slate-50">
                     <td className="px-5 py-3.5">
                       <p className="font-black text-slate-800">{doc.nama}</p>
-                      <p className="text-[11px] font-semibold text-slate-500">
+                      <p className="text-xs font-semibold text-slate-500">
                         {doc.spesialis} • {doc.kode}
                       </p>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-extrabold text-[#0D631B]">
+                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-[#0D631B]">
                         {doc.namaPoli}
                       </span>
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-700">
                       <span className="block">{doc.jamOperasional}</span>
-                      <span className="text-[10px] text-slate-400">Operasional {doc.namaPoli}</span>
+                      <span className="text-xs text-slate-500">Operasional {doc.namaPoli}</span>
                     </td>
                     <td className="px-4 py-3.5 font-bold text-[#0D631B]">
                       <span className="block">{doc.jamPraktik}</span>
-                      <span className="text-[10px] font-semibold text-slate-500">{doc.hariLabel}</span>
+                      <span className="text-xs font-semibold text-slate-500">{doc.hariLabel}</span>
                     </td>
                     <td className="px-4 py-3.5">
                       <button
@@ -140,13 +140,13 @@ export default function DoctorScheduleTable({ items, viewMode, onTogglePresence 
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="w-36">
-                        <div className="flex justify-between text-[11px] font-bold text-slate-700">
+                        <div className="flex justify-between text-xs font-bold text-slate-700">
                           <span>
                             {doc.terpakai}/{doc.kuota} Pasien
                           </span>
                           <span className={pct >= 85 ? 'text-amber-700' : 'text-[#0D631B]'}>{pct}%</span>
                         </div>
-                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                           <div
                             className={`h-full rounded-full ${pct >= 85 ? 'bg-amber-500' : 'bg-[#0D631B]'}`}
                             style={{ width: `${pct}%` }}
@@ -157,7 +157,7 @@ export default function DoctorScheduleTable({ items, viewMode, onTogglePresence 
                     <td className="px-4 py-3.5">
                       <Link
                         href="/dashboard/petugas/antrian"
-                        className="inline-flex rounded-lg bg-slate-100 px-3 py-1.5 text-[11px] font-extrabold text-slate-700 transition hover:bg-emerald-50 hover:text-[#0D631B]"
+                        className="interaksi-rs inline-flex rounded-lg border-[1.5px] border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 shadow-[0_2px_0_rgba(52,84,120,0.25)] hover:bg-emerald-50 hover:text-[#0D631B]"
                       >
                         Antrian
                       </Link>

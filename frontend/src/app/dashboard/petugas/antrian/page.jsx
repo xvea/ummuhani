@@ -164,13 +164,11 @@ export default function ManajemenAntrianPage() {
     }
   }
 
-  const openPoliCount = polies.filter((p) => p.aktifonline === 1 || p.aktifonline === true).length
   const loketLabel = formatLoket(user?.loket) || 'Loket 01'
 
   return (
     <section className="space-y-5">
       <QueueManagementHeader
-        openPoliCount={openPoliCount}
         onExportCsv={handleExportCsv}
         onRefresh={() => fetchData(dateFilter)}
         onCallNext={handleCallNext}

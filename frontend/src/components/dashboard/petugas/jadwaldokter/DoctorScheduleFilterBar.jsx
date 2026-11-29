@@ -17,7 +17,7 @@ export default function DoctorScheduleFilterBar({
   onSearchChange,
 }) {
   return (
-    <div className="space-y-3 rounded-3xl border border-white bg-white/95 p-5 shadow-sm">
+    <div className="space-y-3 kotak-timbul rounded-3xl p-5">
       {/* Day Tabs + View Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -29,10 +29,10 @@ export default function DoctorScheduleFilterBar({
                 key={day}
                 type="button"
                 onClick={() => onDayChange(day)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                className={`interaksi-rs rounded-full border-[1.5px] px-3.5 py-1.5 text-sm font-bold ${
                   isSelected
-                    ? 'bg-[#0D631B] text-white shadow-2xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'border-[#0D631B] bg-[#0D631B] text-white shadow-[0_2px_0_rgba(6,61,16,0.4)]'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 {day}
@@ -42,9 +42,9 @@ export default function DoctorScheduleFilterBar({
           })}
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] font-bold text-slate-400">
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
           <span>TAMPILAN:</span>
-          <div className="inline-flex rounded-xl bg-slate-100 p-1">
+          <div className="inline-flex rounded-xl border-[1.5px] border-slate-300 bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => onViewModeChange('table')}
@@ -72,7 +72,7 @@ export default function DoctorScheduleFilterBar({
         <select
           value={poliFilter}
           onChange={(e) => onPoliFilterChange(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-600 focus:bg-white md:col-span-4"
+          className="rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3.5 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 md:col-span-4"
         >
           <option value="all">Semua Poliklinik ({polies.length})</option>
           {polies.map((p) => (
@@ -85,7 +85,7 @@ export default function DoctorScheduleFilterBar({
         <select
           value={statusFilter}
           onChange={(e) => onStatusFilterChange(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-600 focus:bg-white md:col-span-3"
+          className="rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3.5 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 md:col-span-3"
         >
           <option value="all">Status Kehadiran: Semua</option>
           <option value="hadir">Hadir</option>
@@ -97,7 +97,7 @@ export default function DoctorScheduleFilterBar({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Cari nama dokter atau kode spesialis..."
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-600 focus:bg-white md:col-span-5"
+          className="rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3.5 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 md:col-span-5"
         />
       </div>
     </div>

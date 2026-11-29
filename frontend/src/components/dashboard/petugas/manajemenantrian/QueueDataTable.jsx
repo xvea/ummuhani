@@ -9,10 +9,10 @@ const STATUS_BADGE = {
 
 export default function QueueDataTable({ rows, page, totalPages, totalCount, onPageChange }) {
   return (
-    <div className="overflow-hidden rounded-3xl border border-white bg-white/95 shadow-sm">
+    <div className="overflow-hidden kotak-timbul rounded-3xl">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-left text-xs">
-          <thead className="border-b border-slate-100 bg-slate-50/80 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+        <table className="w-full min-w-[820px] text-left text-sm">
+          <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
             <tr>
               <th className="px-4 py-3.5">No Antrian</th>
               <th className="px-4 py-3.5">No RM</th>
@@ -24,7 +24,7 @@ export default function QueueDataTable({ rows, page, totalPages, totalCount, onP
               <th className="px-4 py-3.5">Waktu Tiket</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-10 text-center font-semibold text-slate-500">
@@ -36,7 +36,7 @@ export default function QueueDataTable({ rows, page, totalPages, totalCount, onP
                 const st = STATUS_BADGE[row.status_pendaftaran] || STATUS_BADGE.waiting
                 const isBpjs = (row.jenisantrian || 'Umum').toLowerCase() === 'bpjs'
                 return (
-                  <tr key={row.tiketreg || row.noindex} className="transition hover:bg-slate-50/70">
+                  <tr key={row.tiketreg || row.noindex} className="baris-rs transition hover:bg-slate-50">
                     <td className="px-4 py-3">
                       <span className={`inline-block rounded-lg px-2.5 py-1.5 font-black tabular-nums ${st.codeCls}`}>
                         {row.tiketreg}
@@ -47,7 +47,7 @@ export default function QueueDataTable({ rows, page, totalPages, totalCount, onP
                     <td className="px-4 py-3">
                       <span className="block font-extrabold text-sky-800">{row.poliRef?.poli || row.poli}</span>
                       {row.poliRef?.lokasi && (
-                        <span className="block text-[10px] text-slate-400">{row.poliRef.lokasi}</span>
+                        <span className="block text-xs text-slate-500">{row.poliRef.lokasi}</span>
                       )}
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-600">
@@ -55,7 +55,7 @@ export default function QueueDataTable({ rows, page, totalPages, totalCount, onP
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold uppercase ${
                           isBpjs ? 'bg-emerald-50 text-[#0D631B]' : 'bg-sky-50 text-sky-700'
                         }`}
                       >
@@ -63,7 +63,7 @@ export default function QueueDataTable({ rows, page, totalPages, totalCount, onP
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${st.cls}`}>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold uppercase ${st.cls}`}>
                         {st.label}
                       </span>
                     </td>
@@ -79,7 +79,7 @@ export default function QueueDataTable({ rows, page, totalPages, totalCount, onP
       </div>
 
       {/* Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t-[1.5px] border-slate-200 px-5 py-3.5 text-xs text-slate-500">
         <span>
           Menampilkan <strong>{rows.length}</strong> dari <strong>{totalCount}</strong> antrian
         </span>
@@ -88,7 +88,7 @@ export default function QueueDataTable({ rows, page, totalPages, totalCount, onP
             type="button"
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
-            className="rounded-lg border border-slate-200 px-3 py-1 font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            className="interaksi-rs rounded-lg border-[1.5px] border-slate-300 bg-white px-3 py-1 font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
           >
             ‹ Sebelumnya
           </button>
@@ -99,7 +99,7 @@ export default function QueueDataTable({ rows, page, totalPages, totalCount, onP
             type="button"
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
-            className="rounded-lg border border-slate-200 px-3 py-1 font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            className="interaksi-rs rounded-lg border-[1.5px] border-slate-300 bg-white px-3 py-1 font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
           >
             Selanjutnya ›
           </button>

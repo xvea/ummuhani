@@ -181,7 +181,7 @@ export default function JadwalDokterPage() {
                 value={newDoc.nama}
                 onChange={(e) => setNewDoc((p) => ({ ...p, nama: e.target.value }))}
                 placeholder="dr. Farhan, Sp.PD"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold outline-none focus:border-emerald-600 focus:bg-white"
+                className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3.5 py-2 text-sm font-semibold outline-none focus:border-emerald-600"
               />
             </div>
             <div>
@@ -191,7 +191,7 @@ export default function JadwalDokterPage() {
                 value={newDoc.spesialis}
                 onChange={(e) => setNewDoc((p) => ({ ...p, spesialis: e.target.value }))}
                 placeholder="Spesialis Penyakit Dalam"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold outline-none focus:border-emerald-600 focus:bg-white"
+                className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3.5 py-2 text-sm font-semibold outline-none focus:border-emerald-600"
               />
             </div>
             <div>
@@ -199,7 +199,7 @@ export default function JadwalDokterPage() {
               <select
                 value={newDoc.kodePoli}
                 onChange={(e) => setNewDoc((p) => ({ ...p, kodePoli: e.target.value }))}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold outline-none focus:border-emerald-600 focus:bg-white"
+                className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3.5 py-2 text-sm font-semibold outline-none focus:border-emerald-600"
               >
                 {polies.map((p) => (
                   <option key={p.kode_poli} value={p.kode_poli}>
@@ -212,7 +212,7 @@ export default function JadwalDokterPage() {
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                className="interaksi-rs rounded-xl border-[1.5px] border-slate-300 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50"
               >
                 Batal
               </button>
