@@ -17,7 +17,9 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="id" className={`${plusJakartaSans.variable} h-full antialiased`}>
+    // suppressHydrationWarning: skrip tema dashboard (src/lib/tema.js) sengaja memasang data-tema di <html> sebelum
+    // React aktif agar tidak berkedip; atribut itu memang berbeda dari HTML server. Hanya berlaku untuk elemen <html>.
+    <html lang="id" className={`${plusJakartaSans.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   )

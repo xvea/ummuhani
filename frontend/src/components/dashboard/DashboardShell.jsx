@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import api from '@/lib/api'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { gantiTema, langgananTema, muatTemaTersimpan, temaSekarang } from '@/lib/tema'
 import { formatLoket, MENU, menuAktif } from './menu'
 
 // Kerangka halaman Petugas Loket dan Admin: sidebar menu, jam, kartu pengguna, dan tombol Keluar Sistem.
@@ -56,14 +57,65 @@ function JamWib() {
     year: 'numeric',
   })
   return (
-    <span className="flex items-center gap-3 text-sm text-slate-600">
-      <span className="flex items-center gap-1.5 font-bold text-slate-800 tabular-nums">
-        <Ikon nama="jam" className="h-4 w-4 text-emerald-700" />
-        {jam.replaceAll('.', ':')} <span className="text-xs font-semibold text-slate-500">WIB</span>
+    <span className="flex items-center gap-4">
+      <span className="flex items-center gap-2 text-xl font-extrabold tabular-nums">
+        <Ikon nama="jam" className="h-5 w-5 text-[var(--tema-utama)]" />
+        {jam.replaceAll('.', ':')} <span className="text-sm font-bold text-[var(--tema-teks-2)]">WIB</span>
       </span>
-      <span className="h-4 w-px bg-slate-200" />
-      <span>{tanggal}</span>
+      <span className="h-6 w-px bg-[var(--tema-garis)]" />
+      <span className="text-base font-semibold text-[var(--tema-teks-2)]">{tanggal}</span>
     </span>
+  )
+}
+
+// Sakelar tema matahari/bulan di pojok kanan header. Tema baru menyebar dari sakelar ke seluruh layar.
+function SaklarTema() {
+  const tema = useSyncExternalStore(langgananTema, temaSekarang, () => 'terang')
+  const gelap = tema === 'gelap'
+
+  const handleKlik = (event) => {
+    const kotak = event.currentTarget.getBoundingClientRect()
+    gantiTema({ x: kotak.left + kotak.width / 2, y: kotak.top + kotak.height / 2 })
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleKlik}
+      aria-label={gelap ? 'Ganti ke tema terang' : 'Ganti ke tema gelap'}
+      aria-pressed={gelap}
+      title={gelap ? 'Tema terang' : 'Tema gelap'}
+      className="saklar-tema relative flex h-10 w-[5.25rem] shrink-0 items-center justify-between rounded-full border-[1.5px] border-[var(--tema-garis)] bg-[var(--tema-permukaan-2)] px-2.5 shadow-[inset_0_2px_4px_rgba(0,0,0,0.12)] transition hover:brightness-105 active:scale-95"
+    >
+      <span
+        aria-hidden="true"
+        className="bulat absolute top-[3px] left-[3px] h-8 w-8 rounded-full bg-amber-500 shadow-[0_2px_6px_rgba(0,0,0,0.25)]"
+      />
+      <svg
+        className="ikon-matahari relative z-10 h-5 w-5 text-white"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+      <svg
+        className="ikon-bulan relative z-10 h-5 w-5 text-[var(--tema-teks-2)]"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      </svg>
+    </button>
   )
 }
 
@@ -79,6 +131,11 @@ export default function DashboardShell({ role, children }) {
   const navRef = useRef(null)
   const penandaRef = useRef(null)
   const isiRef = useRef(null)
+
+  // Tema yang dipilih di komputer ini (bawaan Terang).
+  useLayoutEffect(() => {
+    muatTemaTersimpan()
+  }, [])
 
   // Garis penanda menu aktif meluncur ke menu yang baru dipilih (posisi diatur langsung di DOM, tanpa state).
   useLayoutEffect(() => {
@@ -134,18 +191,24 @@ export default function DashboardShell({ role, children }) {
 
   return (
     <SesiContext.Provider value={{ user }}>
-      <div className="latar-dashboard flex min-h-screen">
-        <aside className="sticky top-0 z-10 flex h-screen w-64 shrink-0 flex-col border-r-2 border-slate-200 bg-white shadow-[4px_0_24px_rgba(15,23,42,0.08)]">
+      <div className="tema-dashboard latar-dashboard flex min-h-screen">
+        <aside className="sticky top-0 z-10 flex h-screen w-64 shrink-0 flex-col border-r-[1.5px] border-[var(--tema-kerangka-garis)] bg-[image:var(--tema-kerangka)] shadow-[4px_0_24px_rgba(15,23,42,0.08)]">
           <div className="px-6 pt-6 pb-4">
-            <img src="/logo.svg" alt="Logo RS Ummu Hani" width={150} height={60} className="h-auto w-36" />
+            <img
+              src="/logo.svg"
+              alt="Logo RS Ummu Hani"
+              width={150}
+              height={60}
+              className="h-auto w-36 rounded-xl bg-[var(--tema-logo-alas)] px-1.5 py-1"
+            />
           </div>
 
           <nav ref={navRef} className="relative flex-1 overflow-y-auto px-4" aria-label="Menu dashboard">
-            <p className="mb-2 px-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">{menu.judul}</p>
+            <p className="mb-2 px-2 text-xs font-bold tracking-wider text-[var(--tema-teks-2)] uppercase">{menu.judul}</p>
             <span
               ref={penandaRef}
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 left-1 w-1.5 rounded-full bg-emerald-500 opacity-0 transition-[transform,height,opacity] duration-300 ease-out motion-reduce:transition-none"
+              className="pointer-events-none absolute top-0 left-1 w-1.5 rounded-full bg-[var(--tema-utama)] opacity-0 transition-[transform,height,opacity] duration-300 ease-out motion-reduce:transition-none"
             />
             <ul className="space-y-1">
               {menu.item.map((item) => {
@@ -154,9 +217,9 @@ export default function DashboardShell({ role, children }) {
                   <>
                     <Ikon nama={item.ikon} />
                     <span className="flex flex-col">
-                      <span className="text-sm font-semibold">{item.label}</span>
+                      <span className="text-[0.95rem] font-semibold">{item.label}</span>
                       {item.keterangan && (
-                        <span className={`text-[11px] ${aktifMenu ? 'text-emerald-50' : 'text-slate-400'}`}>
+                        <span className={`text-xs ${aktifMenu ? 'opacity-90' : 'text-[var(--tema-teks-2)]'}`}>
                           {item.keterangan}
                         </span>
                       )}
@@ -171,8 +234,8 @@ export default function DashboardShell({ role, children }) {
                         aria-current={aktifMenu ? 'page' : undefined}
                         className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all duration-200 active:scale-[0.97] motion-reduce:transition-none ${
                           aktifMenu
-                            ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/25'
-                            : 'text-slate-600 hover:translate-x-1 hover:bg-emerald-50 hover:text-emerald-800'
+                            ? 'bg-[var(--tema-utama)] text-[var(--tema-utama-teks)] shadow-[0_4px_12px_rgba(0,0,0,0.22)]'
+                            : 'text-[var(--tema-teks)] hover:translate-x-1 hover:bg-[var(--tema-menu-hover)] hover:text-[var(--tema-utama)]'
                         }`}
                       >
                         {isi}
@@ -181,7 +244,7 @@ export default function DashboardShell({ role, children }) {
                       <span
                         aria-disabled="true"
                         title="Halaman ini sedang disiapkan"
-                        className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-slate-400"
+                        className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-[var(--tema-teks-2)] opacity-60"
                       >
                         {isi}
                       </span>
@@ -192,10 +255,10 @@ export default function DashboardShell({ role, children }) {
             </ul>
           </nav>
 
-          <div className="m-4 rounded-2xl border-2 border-slate-200 bg-slate-50 p-4">
-            <p className="truncate text-sm font-bold text-slate-800">{user?.namalengkap ?? 'Memuat...'}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <div className="kotak-timbul m-4 rounded-2xl p-4">
+            <p className="truncate text-sm font-bold">{user?.namalengkap ?? 'Memuat...'}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--tema-utama)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--tema-utama)]" />
               Online · {menu.label}
               {loket ? ` · ${loket}` : ''}
             </p>
@@ -203,7 +266,7 @@ export default function DashboardShell({ role, children }) {
               type="button"
               onClick={handleKeluar}
               disabled={keluar}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-200/70 py-2 text-xs font-semibold text-slate-700 transition hover:bg-red-50 hover:text-red-700 active:scale-95 disabled:opacity-60"
+              className="interaksi-rs mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-[1.5px] border-[var(--tema-merah-garis)] bg-[var(--tema-merah-lembut)] py-2 text-sm font-bold text-[var(--tema-merah)] hover:brightness-95 disabled:opacity-60"
             >
               <Ikon nama="keluar" className="h-4 w-4" />
               {keluar ? 'Keluar...' : 'Keluar Sistem'}
@@ -212,11 +275,15 @@ export default function DashboardShell({ role, children }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-end gap-4 border-b-2 border-slate-200 bg-white px-8 py-4 shadow-sm">
+          {/* Header ramping (U1): Loket, jam, tanggal lebih besar (U2), sakelar tema di pojok kanan. */}
+          <header className="sticky top-0 z-10 flex h-16 items-center justify-end gap-5 border-b-[1.5px] border-[var(--tema-kerangka-garis)] bg-[image:var(--tema-kerangka-h)] px-8 shadow-sm">
             {loket && (
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">{loket}</span>
+              <span className="rounded-full bg-[var(--tema-utama)] px-4 py-1.5 text-lg font-extrabold text-[var(--tema-utama-teks)]">
+                {loket}
+              </span>
             )}
             <JamWib />
+            <SaklarTema />
           </header>
           <main ref={isiRef} className="flex-1 p-8">
             {children}

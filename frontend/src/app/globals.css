@@ -80,9 +80,10 @@ body {
 }
 
 @utility latar-dashboard {
-  /* Area isi Dashboard Petugas & Admin: biru keabuan dengan gelombang samar, tidak melelahkan dipandang lama. */
-  background-color: #d5e1ef;
-  background-image: linear-gradient(rgba(213, 225, 239, 0.72), rgba(213, 225, 239, 0.72)), url('/bg1.png');
+  /* Area isi Dashboard Petugas & Admin: gelombang bg1.png dengan lapisan warna tema (Terang: hijau muda -> biru muda,
+     Gelap: biru-hijau tua). Warna diambil dari token tema di .tema-dashboard. */
+  background-color: var(--tema-latar-dasar, #d5e1ef);
+  background-image: var(--tema-latar-lapis, linear-gradient(rgba(213, 225, 239, 0.72), rgba(213, 225, 239, 0.72))), url('/bg1.png');
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -90,8 +91,8 @@ body {
 
 @utility kotak-rs {
   /* Kotak/kartu putih yang tetap terlihat batasnya di monitor terang. */
-  background-color: #ffffff;
-  border: 2px solid #cbd5e1;
+  background-color: var(--tema-permukaan, #ffffff);
+  border: 2px solid var(--tema-garis, #cbd5e1);
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
 }
 
@@ -170,6 +171,412 @@ body {
    1024x768) agar isi tidak tampak kecil di tengah layar, tanpa membuat tampilan terlalu besar. */
 html:has(.skala-kiosk) {
   font-size: clamp(16px, min(100vw / 64, 100vh / 48), 18px);
+}
+
+/* ================= TEMA DASHBOARD PETUGAS & ADMIN (Chat 6) =================
+   Dua tema: Terang (bawaan) dan Gelap. Tema dipilih lewat sakelar matahari/bulan di header dan disimpan per komputer.
+   Kiosk dan Display tidak memakai kelas .tema-dashboard sehingga selalu terang. */
+.tema-dashboard {
+  --tema-latar-dasar: #c9dff0;
+  --tema-latar-lapis: linear-gradient(135deg, rgba(186, 226, 203, 0.66) 0%, rgba(178, 208, 238, 0.66) 100%);
+  --tema-kerangka: linear-gradient(180deg, #cbead8 0%, #c4dbf2 100%);
+  --tema-kerangka-h: linear-gradient(90deg, #cbead8 0%, #c4dbf2 100%);
+  --tema-kerangka-garis: #8fafcb;
+  --tema-permukaan: #ffffff;
+  --tema-permukaan-2: #f1f6fb;
+  --tema-garis: #9fb6cc;
+  --tema-baris: #d5e1ec;
+  --tema-teks: #10233a;
+  --tema-teks-2: #3f5268;
+  --tema-utama: #0d631b;
+  --tema-utama-teks: #ffffff;
+  --tema-utama-lembut: #dcf3e2;
+  --tema-menu-hover: rgba(255, 255, 255, 0.55);
+  --tema-merah: #b42318;
+  --tema-merah-lembut: #fde4e1;
+  --tema-merah-garis: #ee9a92;
+  --tema-logo-alas: transparent;
+  /* Kotak timbul di dalam dashboard */
+  --timbul-atas: #ffffff;
+  --timbul-bawah: #eaf2fa;
+  --timbul-garis: #9fb6cc;
+  --timbul-alas: rgba(52, 84, 120, 0.3);
+  color: var(--tema-teks);
+}
+
+html[data-tema='gelap'] .tema-dashboard {
+  --tema-latar-dasar: #0e1a23;
+  --tema-latar-lapis: linear-gradient(160deg, rgba(14, 26, 35, 0.93) 0%, rgba(15, 31, 30, 0.93) 100%);
+  --tema-kerangka: linear-gradient(180deg, #11302a 0%, #122637 100%);
+  --tema-kerangka-h: linear-gradient(90deg, #11302a 0%, #122637 100%);
+  --tema-kerangka-garis: #2a4553;
+  --tema-permukaan: #162430;
+  --tema-permukaan-2: #1b2c39;
+  --tema-garis: #2f4a5b;
+  --tema-baris: #243845;
+  --tema-teks: #e6eef3;
+  --tema-teks-2: #a3b6c4;
+  --tema-utama: #5cc97a;
+  --tema-utama-teks: #0b1f14;
+  --tema-utama-lembut: #173a27;
+  --tema-menu-hover: rgba(255, 255, 255, 0.07);
+  --tema-merah: #f29b93;
+  --tema-merah-lembut: #3f1e1e;
+  --tema-merah-garis: #8e4a45;
+  --tema-logo-alas: #f4f7f5;
+  --timbul-atas: #182733;
+  --timbul-bawah: #1a2b37;
+  --timbul-garis: #2f4a5b;
+  --timbul-alas: rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+/* Varian warna kotak timbul di tema Gelap: warna lembut yang tidak menyala. */
+html[data-tema='gelap'] .tema-dashboard .timbul-hijau {
+  --timbul-atas: #173a27;
+  --timbul-bawah: #142f22;
+  --timbul-garis: #3e8f57;
+}
+html[data-tema='gelap'] .tema-dashboard .timbul-biru {
+  --timbul-atas: #17324a;
+  --timbul-bawah: #142a3e;
+  --timbul-garis: #3d6f9b;
+}
+html[data-tema='gelap'] .tema-dashboard .timbul-amber {
+  --timbul-atas: #3a2a12;
+  --timbul-bawah: #30230f;
+  --timbul-garis: #8c6428;
+}
+html[data-tema='gelap'] .tema-dashboard .timbul-merah {
+  --timbul-atas: #3f1e1e;
+  --timbul-bawah: #351a1a;
+  --timbul-garis: #8e4a45;
+}
+html[data-tema='gelap'] .tema-dashboard .timbul-abu {
+  --timbul-atas: #1f2f3b;
+  --timbul-bawah: #1b2a35;
+  --timbul-garis: #3a5263;
+}
+
+/* Isi halaman Petugas & Admin di tema Gelap: palet warna Tailwind (white, slate, emerald, sky, red, amber, dll.)
+   diganti versi gelapnya HANYA di dalam dashboard. Latar muda (50–300) menjadi latar gelap berwarna, warna tua
+   (500–900) untuk teks/garis menjadi terang lembut, sehingga semua kotak, tombol, dan teks ikut berubah tanpa
+   menulis ulang setiap halaman. Kiosk dan Display tidak memakai .tema-dashboard. */
+html[data-tema='gelap'] .tema-dashboard {
+  --color-white: #172733;
+  --color-black: #e6eef3;
+  --color-slate-50: #1b2c39;
+  --color-slate-100: #203241;
+  --color-slate-200: #37515f;
+  --color-slate-300: #4a6474;
+  --color-slate-400: #7f95a6;
+  --color-slate-500: #9fb2c2;
+  --color-slate-600: #b4c4d1;
+  --color-slate-700: #c9d6e0;
+  --color-slate-800: #dfe8ee;
+  --color-slate-900: #eef3f7;
+  --color-slate-950: #f6f9fb;
+  --color-gray-50: #1b2c39;
+  --color-gray-100: #203241;
+  --color-gray-200: #2c4252;
+  --color-gray-300: #3b5466;
+  --color-gray-400: #7f95a6;
+  --color-gray-500: #9fb2c2;
+  --color-gray-600: #b4c4d1;
+  --color-gray-700: #c9d6e0;
+  --color-gray-800: #dfe8ee;
+  --color-gray-900: #eef3f7;
+  --color-gray-950: #f6f9fb;
+  --color-zinc-50: #1b2c39;
+  --color-zinc-100: #203241;
+  --color-zinc-200: #2c4252;
+  --color-zinc-300: #3b5466;
+  --color-zinc-400: #7f95a6;
+  --color-zinc-500: #9fb2c2;
+  --color-zinc-600: #b4c4d1;
+  --color-zinc-700: #c9d6e0;
+  --color-zinc-800: #dfe8ee;
+  --color-zinc-900: #eef3f7;
+  --color-zinc-950: #f6f9fb;
+  --color-neutral-50: #1b2c39;
+  --color-neutral-100: #203241;
+  --color-neutral-200: #2c4252;
+  --color-neutral-300: #3b5466;
+  --color-neutral-400: #7f95a6;
+  --color-neutral-500: #9fb2c2;
+  --color-neutral-600: #b4c4d1;
+  --color-neutral-700: #c9d6e0;
+  --color-neutral-800: #dfe8ee;
+  --color-neutral-900: #eef3f7;
+  --color-neutral-950: #f6f9fb;
+  --color-stone-50: #1b2c39;
+  --color-stone-100: #203241;
+  --color-stone-200: #2c4252;
+  --color-stone-300: #3b5466;
+  --color-stone-400: #7f95a6;
+  --color-stone-500: #9fb2c2;
+  --color-stone-600: #b4c4d1;
+  --color-stone-700: #c9d6e0;
+  --color-stone-800: #dfe8ee;
+  --color-stone-900: #eef3f7;
+  --color-stone-950: #f6f9fb;
+  --color-red-50: oklch(0.25 0.035 25);
+  --color-red-100: oklch(0.29 0.045 25);
+  --color-red-200: oklch(0.35 0.06 25);
+  --color-red-300: oklch(0.44 0.075 25);
+  --color-red-400: oklch(0.62 0.11 25);
+  --color-red-500: oklch(0.7 0.12 25);
+  --color-red-600: oklch(0.76 0.115 25);
+  --color-red-700: oklch(0.81 0.105 25);
+  --color-red-800: oklch(0.86 0.09 25);
+  --color-red-900: oklch(0.91 0.07 25);
+  --color-red-950: oklch(0.94 0.05 25);
+  --color-orange-50: oklch(0.25 0.035 47);
+  --color-orange-100: oklch(0.29 0.045 47);
+  --color-orange-200: oklch(0.35 0.06 47);
+  --color-orange-300: oklch(0.44 0.075 47);
+  --color-orange-400: oklch(0.62 0.11 47);
+  --color-orange-500: oklch(0.7 0.12 47);
+  --color-orange-600: oklch(0.76 0.115 47);
+  --color-orange-700: oklch(0.81 0.105 47);
+  --color-orange-800: oklch(0.86 0.09 47);
+  --color-orange-900: oklch(0.91 0.07 47);
+  --color-orange-950: oklch(0.94 0.05 47);
+  --color-amber-50: oklch(0.25 0.035 70);
+  --color-amber-100: oklch(0.29 0.045 70);
+  --color-amber-200: oklch(0.35 0.06 70);
+  --color-amber-300: oklch(0.44 0.075 70);
+  --color-amber-400: oklch(0.62 0.11 70);
+  --color-amber-500: oklch(0.7 0.12 70);
+  --color-amber-600: oklch(0.76 0.115 70);
+  --color-amber-700: oklch(0.81 0.105 70);
+  --color-amber-800: oklch(0.86 0.09 70);
+  --color-amber-900: oklch(0.91 0.07 70);
+  --color-amber-950: oklch(0.94 0.05 70);
+  --color-yellow-50: oklch(0.25 0.035 95);
+  --color-yellow-100: oklch(0.29 0.045 95);
+  --color-yellow-200: oklch(0.35 0.06 95);
+  --color-yellow-300: oklch(0.44 0.075 95);
+  --color-yellow-400: oklch(0.62 0.11 95);
+  --color-yellow-500: oklch(0.7 0.12 95);
+  --color-yellow-600: oklch(0.76 0.115 95);
+  --color-yellow-700: oklch(0.81 0.105 95);
+  --color-yellow-800: oklch(0.86 0.09 95);
+  --color-yellow-900: oklch(0.91 0.07 95);
+  --color-yellow-950: oklch(0.94 0.05 95);
+  --color-lime-50: oklch(0.25 0.035 131);
+  --color-lime-100: oklch(0.29 0.045 131);
+  --color-lime-200: oklch(0.35 0.06 131);
+  --color-lime-300: oklch(0.44 0.075 131);
+  --color-lime-400: oklch(0.62 0.11 131);
+  --color-lime-500: oklch(0.7 0.12 131);
+  --color-lime-600: oklch(0.76 0.115 131);
+  --color-lime-700: oklch(0.81 0.105 131);
+  --color-lime-800: oklch(0.86 0.09 131);
+  --color-lime-900: oklch(0.91 0.07 131);
+  --color-lime-950: oklch(0.94 0.05 131);
+  --color-green-50: oklch(0.25 0.035 149);
+  --color-green-100: oklch(0.29 0.045 149);
+  --color-green-200: oklch(0.35 0.06 149);
+  --color-green-300: oklch(0.44 0.075 149);
+  --color-green-400: oklch(0.62 0.11 149);
+  --color-green-500: oklch(0.7 0.12 149);
+  --color-green-600: oklch(0.76 0.115 149);
+  --color-green-700: oklch(0.81 0.105 149);
+  --color-green-800: oklch(0.86 0.09 149);
+  --color-green-900: oklch(0.91 0.07 149);
+  --color-green-950: oklch(0.94 0.05 149);
+  --color-emerald-50: oklch(0.25 0.035 162);
+  --color-emerald-100: oklch(0.29 0.045 162);
+  --color-emerald-200: oklch(0.35 0.06 162);
+  --color-emerald-300: oklch(0.44 0.075 162);
+  --color-emerald-400: oklch(0.62 0.11 162);
+  --color-emerald-500: oklch(0.7 0.12 162);
+  --color-emerald-600: oklch(0.76 0.115 162);
+  --color-emerald-700: oklch(0.81 0.105 162);
+  --color-emerald-800: oklch(0.86 0.09 162);
+  --color-emerald-900: oklch(0.91 0.07 162);
+  --color-emerald-950: oklch(0.94 0.05 162);
+  --color-teal-50: oklch(0.25 0.035 182);
+  --color-teal-100: oklch(0.29 0.045 182);
+  --color-teal-200: oklch(0.35 0.06 182);
+  --color-teal-300: oklch(0.44 0.075 182);
+  --color-teal-400: oklch(0.62 0.11 182);
+  --color-teal-500: oklch(0.7 0.12 182);
+  --color-teal-600: oklch(0.76 0.115 182);
+  --color-teal-700: oklch(0.81 0.105 182);
+  --color-teal-800: oklch(0.86 0.09 182);
+  --color-teal-900: oklch(0.91 0.07 182);
+  --color-teal-950: oklch(0.94 0.05 182);
+  --color-cyan-50: oklch(0.25 0.035 215);
+  --color-cyan-100: oklch(0.29 0.045 215);
+  --color-cyan-200: oklch(0.35 0.06 215);
+  --color-cyan-300: oklch(0.44 0.075 215);
+  --color-cyan-400: oklch(0.62 0.11 215);
+  --color-cyan-500: oklch(0.7 0.12 215);
+  --color-cyan-600: oklch(0.76 0.115 215);
+  --color-cyan-700: oklch(0.81 0.105 215);
+  --color-cyan-800: oklch(0.86 0.09 215);
+  --color-cyan-900: oklch(0.91 0.07 215);
+  --color-cyan-950: oklch(0.94 0.05 215);
+  --color-sky-50: oklch(0.25 0.035 237);
+  --color-sky-100: oklch(0.29 0.045 237);
+  --color-sky-200: oklch(0.35 0.06 237);
+  --color-sky-300: oklch(0.44 0.075 237);
+  --color-sky-400: oklch(0.62 0.11 237);
+  --color-sky-500: oklch(0.7 0.12 237);
+  --color-sky-600: oklch(0.76 0.115 237);
+  --color-sky-700: oklch(0.81 0.105 237);
+  --color-sky-800: oklch(0.86 0.09 237);
+  --color-sky-900: oklch(0.91 0.07 237);
+  --color-sky-950: oklch(0.94 0.05 237);
+  --color-blue-50: oklch(0.25 0.035 259);
+  --color-blue-100: oklch(0.29 0.045 259);
+  --color-blue-200: oklch(0.35 0.06 259);
+  --color-blue-300: oklch(0.44 0.075 259);
+  --color-blue-400: oklch(0.62 0.11 259);
+  --color-blue-500: oklch(0.7 0.12 259);
+  --color-blue-600: oklch(0.76 0.115 259);
+  --color-blue-700: oklch(0.81 0.105 259);
+  --color-blue-800: oklch(0.86 0.09 259);
+  --color-blue-900: oklch(0.91 0.07 259);
+  --color-blue-950: oklch(0.94 0.05 259);
+  --color-indigo-50: oklch(0.25 0.035 277);
+  --color-indigo-100: oklch(0.29 0.045 277);
+  --color-indigo-200: oklch(0.35 0.06 277);
+  --color-indigo-300: oklch(0.44 0.075 277);
+  --color-indigo-400: oklch(0.62 0.11 277);
+  --color-indigo-500: oklch(0.7 0.12 277);
+  --color-indigo-600: oklch(0.76 0.115 277);
+  --color-indigo-700: oklch(0.81 0.105 277);
+  --color-indigo-800: oklch(0.86 0.09 277);
+  --color-indigo-900: oklch(0.91 0.07 277);
+  --color-indigo-950: oklch(0.94 0.05 277);
+  --color-violet-50: oklch(0.25 0.035 293);
+  --color-violet-100: oklch(0.29 0.045 293);
+  --color-violet-200: oklch(0.35 0.06 293);
+  --color-violet-300: oklch(0.44 0.075 293);
+  --color-violet-400: oklch(0.62 0.11 293);
+  --color-violet-500: oklch(0.7 0.12 293);
+  --color-violet-600: oklch(0.76 0.115 293);
+  --color-violet-700: oklch(0.81 0.105 293);
+  --color-violet-800: oklch(0.86 0.09 293);
+  --color-violet-900: oklch(0.91 0.07 293);
+  --color-violet-950: oklch(0.94 0.05 293);
+  --color-purple-50: oklch(0.25 0.035 304);
+  --color-purple-100: oklch(0.29 0.045 304);
+  --color-purple-200: oklch(0.35 0.06 304);
+  --color-purple-300: oklch(0.44 0.075 304);
+  --color-purple-400: oklch(0.62 0.11 304);
+  --color-purple-500: oklch(0.7 0.12 304);
+  --color-purple-600: oklch(0.76 0.115 304);
+  --color-purple-700: oklch(0.81 0.105 304);
+  --color-purple-800: oklch(0.86 0.09 304);
+  --color-purple-900: oklch(0.91 0.07 304);
+  --color-purple-950: oklch(0.94 0.05 304);
+  --color-fuchsia-50: oklch(0.25 0.035 322);
+  --color-fuchsia-100: oklch(0.29 0.045 322);
+  --color-fuchsia-200: oklch(0.35 0.06 322);
+  --color-fuchsia-300: oklch(0.44 0.075 322);
+  --color-fuchsia-400: oklch(0.62 0.11 322);
+  --color-fuchsia-500: oklch(0.7 0.12 322);
+  --color-fuchsia-600: oklch(0.76 0.115 322);
+  --color-fuchsia-700: oklch(0.81 0.105 322);
+  --color-fuchsia-800: oklch(0.86 0.09 322);
+  --color-fuchsia-900: oklch(0.91 0.07 322);
+  --color-fuchsia-950: oklch(0.94 0.05 322);
+  --color-pink-50: oklch(0.25 0.035 354);
+  --color-pink-100: oklch(0.29 0.045 354);
+  --color-pink-200: oklch(0.35 0.06 354);
+  --color-pink-300: oklch(0.44 0.075 354);
+  --color-pink-400: oklch(0.62 0.11 354);
+  --color-pink-500: oklch(0.7 0.12 354);
+  --color-pink-600: oklch(0.76 0.115 354);
+  --color-pink-700: oklch(0.81 0.105 354);
+  --color-pink-800: oklch(0.86 0.09 354);
+  --color-pink-900: oklch(0.91 0.07 354);
+  --color-pink-950: oklch(0.94 0.05 354);
+  --color-rose-50: oklch(0.25 0.035 16);
+  --color-rose-100: oklch(0.29 0.045 16);
+  --color-rose-200: oklch(0.35 0.06 16);
+  --color-rose-300: oklch(0.44 0.075 16);
+  --color-rose-400: oklch(0.62 0.11 16);
+  --color-rose-500: oklch(0.7 0.12 16);
+  --color-rose-600: oklch(0.76 0.115 16);
+  --color-rose-700: oklch(0.81 0.105 16);
+  --color-rose-800: oklch(0.86 0.09 16);
+  --color-rose-900: oklch(0.91 0.07 16);
+  --color-rose-950: oklch(0.94 0.05 16);
+}
+
+/* Warna hex tetap di halaman Petugas (hijau & biru RS) versi tema Gelap. */
+html[data-tema='gelap'] .tema-dashboard :is(.bg-\[\#0D631B\], .bg-\[\#15803D\], .bg-\[\#16A34A\]) {
+  background-color: #5cc97a;
+}
+html[data-tema='gelap'] .tema-dashboard :is(.hover\:bg-\[\#094a14\], .hover\:bg-\[\#0D631B\]):hover {
+  background-color: #79d892;
+}
+html[data-tema='gelap'] .tema-dashboard .bg-\[\#005A8A\] {
+  background-color: #7db8ec;
+}
+html[data-tema='gelap'] .tema-dashboard .hover\:bg-\[\#00466b\]:hover {
+  background-color: #96c8f2;
+}
+html[data-tema='gelap'] .tema-dashboard :is(.bg-\[\#A3F69C\], .bg-\[\#DCFCE7\]) {
+  background-color: #173a27;
+}
+html[data-tema='gelap'] .tema-dashboard .bg-\[\#A3F69C\]\/70 {
+  background-color: rgba(23, 58, 39, 0.7);
+}
+html[data-tema='gelap'] .tema-dashboard :is(.text-\[\#0D631B\], .text-\[\#166534\], .hover\:text-\[\#0D631B\]:hover) {
+  color: #6fd58b;
+}
+html[data-tema='gelap'] .tema-dashboard .from-\[\#0D631B\] {
+  --tw-gradient-from: #5cc97a;
+}
+html[data-tema='gelap'] .tema-dashboard .via-\[\#15803D\] {
+  --tw-gradient-via: #4fb36b;
+}
+html[data-tema='gelap'] .tema-dashboard .to-\[\#005A8A\] {
+  --tw-gradient-to: #7db8ec;
+}
+
+/* Garis samar pemisah antar baris di semua daftar Petugas & Admin (U18). */
+@utility baris-rs {
+  border-bottom: 1px solid var(--tema-baris, #d5e1ec);
+  &:last-child {
+    border-bottom-width: 0;
+  }
+}
+
+/* Pergantian tema: tema baru muncul sebagai lingkaran dari sakelar di pojok kanan atas lalu menyebar ke seluruh layar
+   (View Transitions). Animasi lingkarannya dijalankan dari src/lib/tema.js. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Sakelar tema matahari/bulan */
+.saklar-tema .bulat {
+  transition:
+    transform 0.45s cubic-bezier(0.65, 0, 0.35, 1),
+    background-color 0.45s;
+}
+html[data-tema='gelap'] .saklar-tema .bulat {
+  transform: translateX(2.5rem);
+  background-color: #a9c7e8;
+}
+html[data-tema='gelap'] .saklar-tema .ikon-matahari {
+  color: var(--tema-teks-2);
+}
+html[data-tema='gelap'] .saklar-tema .ikon-bulan {
+  color: #0e1a23;
+}
+@media (prefers-reduced-motion: reduce) {
+  .saklar-tema .bulat {
+    transition: none;
+  }
 }
 
 /* Tailwind 4 mengembalikan kursor tombol ke default; tombol yang bisa ditekan memakai kursor tangan. */
