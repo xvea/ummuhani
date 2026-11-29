@@ -55,6 +55,18 @@ describe('Kiosk 1 - Pilih jenis pasien', () => {
     expect(push).toHaveBeenNthCalledWith(2, '/kiosk/daftar?jenis=umum')
   })
 
+  it('seluruh kartu Pasien BPJS / Pasien Umum bisa disentuh, bukan hanya tombol Tekan Disini', () => {
+    push.mockClear()
+    api.get.mockResolvedValue({ data: { data: { polies: [] } } })
+    render(<KioskWelcomePage />)
+
+    fireEvent.click(screen.getByText('PASIEN UMUM'))
+    fireEvent.click(screen.getByRole('button', { name: /Pasien BPJS/ }))
+
+    expect(push).toHaveBeenNthCalledWith(1, '/kiosk/daftar?jenis=umum')
+    expect(push).toHaveBeenNthCalledWith(2, '/kiosk/daftar?jenis=bpjs')
+  })
+
   const ringkasan = (bpjs, umum) => ({ data: { success: true, data: { ringkasan: { bpjs, umum, menunggu: bpjs + umum }, polies: [] } } })
 
   it('menampilkan jumlah pasien BPJS dan Umum yang sedang menunggu dari GET /api/kiosk', async () => {
@@ -127,6 +139,27 @@ describe('Kiosk 2 - Pilih poliklinik', () => {
     window.sessionStorage.clear()
   })
 
+  it('setiap kartu poli memakai ikon sesuai poli: Poli Umum berbeda dengan Poli Penyakit Dalam', async () => {
+    api.get.mockResolvedValue(
+      dataKiosk([
+        ...daftarPoli,
+        { kode_poli: 'INTERNA', poli: 'Poli Penyakit Dalam', aktifonline: 1, urutan: 5, dokter: [dokterUmum], kuota: 40, sisa_kuota: 30, penuh: false },
+      ]),
+    )
+    const { container } = render(<KioskPilihPoliPage />)
+
+    await waitFor(() => expect(screen.getByText('Poli Penyakit Dalam')).toBeTruthy())
+    const ikon = [...container.querySelectorAll('[data-ikon-poli]')].map((el) => el.dataset.ikonPoli)
+    expect(ikon).toEqual(['umum', 'anak', 'gigi', 'dalam'])
+  })
+
+  it('jam di Kiosk memakai format lengkap jam:menit:detik WIB', async () => {
+    api.get.mockResolvedValue(dataKiosk(daftarPoli))
+    render(<KioskPilihPoliPage />)
+
+    await waitFor(() => expect(screen.getByText(/^\d{2}:\d{2}:\d{2} WIB$/)).toBeTruthy())
+  })
+
   it('menampilkan poli sesuai urutan dari backend tanpa diurutkan ulang menurut nama', async () => {
     api.get.mockResolvedValue(dataKiosk(daftarPoli))
     render(<KioskPilihPoliPage />)
@@ -169,6 +202,50 @@ describe('Kiosk 2 - Pilih poliklinik', () => {
     expect(api.post).toHaveBeenCalledWith('/antrian', { poli: 'UMUM', jenisantrian: 'BPJS', kunci: expect.stringMatching(/^kiosk-/) })
     const tersimpan = JSON.parse(window.sessionStorage.getItem('kiosk_last_ticket'))
     expect(tersimpan).toMatchObject({ tiketreg: 'A-033', nama_poli: 'Poli Umum', lokasi_poli: 'Lantai 1', sisa_antrian: 7, jenis_pasien: 'BPJS' })
+  })
+
+  it('penanda POLI BUKA & jam berwarna hijau saat tersambung dan merah saat koneksi ke server terputus', async () => {
+    api.get.mockResolvedValue(dataKiosk(daftarPoli))
+    const { container } = render(<KioskPilihPoliPage />)
+    await waitFor(() => expect(screen.getByText('Poli Umum')).toBeTruthy())
+    const penanda = () => container.querySelector('[data-status-koneksi]')
+
+    expect(penanda().dataset.statusKoneksi).toBe('tersambung')
+    expect(penanda().className).toContain('timbul-hijau')
+
+    act(() => socket.handlers.disconnect('transport close'))
+    expect(penanda().dataset.statusKoneksi).toBe('terputus')
+    expect(penanda().className).toContain('timbul-merah')
+    expect(screen.getByText('TERPUTUS')).toBeTruthy()
+    expect(screen.getByText(/^\d{2}:\d{2}:\d{2} WIB$/)).toBeTruthy()
+
+    act(() => socket.handlers.connect())
+    expect(penanda().dataset.statusKoneksi).toBe('tersambung')
+    expect(screen.getByText(/POLI BUKA: 2/)).toBeTruthy()
+  })
+
+  it('server tidak bisa dihubungi saat halaman dibuka → penanda merah', async () => {
+    api.get.mockResolvedValue(dataKiosk(daftarPoli))
+    const { container } = render(<KioskPilihPoliPage />)
+    await waitFor(() => expect(screen.getByText('Poli Umum')).toBeTruthy())
+
+    act(() => socket.handlers.connect_error(new Error('xhr poll error')))
+    expect(container.querySelector('[data-status-koneksi]').dataset.statusKoneksi).toBe('terputus')
+  })
+
+  it('saat Kiosk terputus, menyentuh poli buka tidak mengambil tiket dan mengarahkan ke petugas informasi', async () => {
+    api.get.mockResolvedValue(dataKiosk(daftarPoli))
+    render(<KioskPilihPoliPage />)
+    await waitFor(() => expect(screen.getByText('Poli Umum')).toBeTruthy())
+
+    act(() => socket.handlers.disconnect('transport close'))
+    fireEvent.click(screen.getByText('Poli Umum'))
+
+    expect(screen.getByText('KIOSK SEDANG TERPUTUS')).toBeTruthy()
+    expect(screen.getByText(/hubungi petugas informasi di samping kiosk/)).toBeTruthy()
+    expect(screen.queryByText(/pilih poliklinik lain/)).toBeNull()
+    expect(api.post).not.toHaveBeenCalled()
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('sentuhan ganda yang cepat hanya mengirim satu permintaan tiket', async () => {
