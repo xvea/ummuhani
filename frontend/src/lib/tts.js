@@ -16,16 +16,33 @@ const DIGIT_ID = {
   9: 'sembilan',
 }
 
+const SATUAN = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan']
+
+// Angka 1–99 dalam kata Bahasa Indonesia, untuk nomor loket ("Loket 01" dibaca "Loket satu").
+export function angkaKeKata(angka) {
+  const n = Number(angka)
+  if (!Number.isInteger(n) || n < 1 || n > 99) return String(angka)
+  if (n < 10) return SATUAN[n]
+  if (n === 10) return 'sepuluh'
+  if (n === 11) return 'sebelas'
+  if (n < 20) return `${SATUAN[n - 10]} belas`
+  const puluhan = Math.floor(n / 10)
+  const sisa = n % 10
+  return `${SATUAN[puluhan]} puluh${sisa ? ` ${SATUAN[sisa]}` : ''}`
+}
+
 export function normalizeIndonesianTtsText(text) {
   if (!text) return ''
   // Ubah format kode tiket seperti "A-033" menjadi "A, kosong, tiga, tiga" agar jelas dibaca dalam Bahasa Indonesia.
-  return String(text).replace(/\b([A-Z]{1,3})-(\d{1,4})\b/gi, (_, prefix, digits) => {
-    const spokenDigits = digits
-      .split('')
-      .map((d) => DIGIT_ID[d] ?? d)
-      .join(', ')
-    return `${prefix.toUpperCase()}, ${spokenDigits}`
-  })
+  return String(text)
+    .replace(/\b([A-Z]{1,3})-(\d{1,4})\b/gi, (_, prefix, digits) => {
+      const spokenDigits = digits
+        .split('')
+        .map((d) => DIGIT_ID[d] ?? d)
+        .join(', ')
+      return `${prefix.toUpperCase()}, ${spokenDigits}`
+    })
+    .replace(/\bloket (\d{1,2})\b/gi, (_, nomor) => `Loket ${angkaKeKata(nomor)}`)
 }
 
 export function selectBestIndonesianVoice(voices = []) {
@@ -52,7 +69,8 @@ export function selectBestIndonesianVoice(voices = []) {
   return idVoices[0]
 }
 
-async function logAudioError(message, code = 'AUDIO_TTS_ERROR', extra = {}) {
+// Catat error audio ke Backend (POST /api/logs/audio-error) agar petugas IT tahu bila TV tidak bersuara.
+export async function logAudioError(message, code = 'AUDIO_TTS_ERROR', extra = {}) {
   try {
     await api.post('/logs/audio-error', {
       message: String(message).slice(0, 500),
@@ -64,79 +82,122 @@ async function logAudioError(message, code = 'AUDIO_TTS_ERROR', extra = {}) {
   }
 }
 
-export function speakIndonesianTts(text, options = {}) {
-  const { page = '/display', poli, tiketreg, onBlocked } = options
+// Batas waktu satu kalimat. Chrome kadang tidak memanggil `onend`; tanpa batas ini antrean suara berhenti.
+const BATAS_SATU_KALIMAT_MS = 20000
 
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    onBlocked?.()
-    logAudioError('Browser tidak mendukung Web Speech API (speechSynthesis)', 'TTS_UNSUPPORTED', {
-      page,
-      poli,
-      tiketreg,
-    })
-    return
-  }
+/**
+ * Antrean suara panggilan Display TV (FR-04, AD #4).
+ * Setiap panggilan diputar bergiliran sampai selesai, tidak memotong panggilan sebelumnya,
+ * sehingga dua loket yang memanggil hampir bersamaan tetap terdengar dua-duanya.
+ * Panggil ulang (jumlah panggilan bertambah) diputar lagi; event yang sama persis tidak diputar dua kali.
+ *
+ * item: { text, tiketreg, poli, jumlah_panggil, onBlocked? }
+ */
+export function buatAntreanSuara({ onBlocked, page = '/display', batasMs = BATAS_SATU_KALIMAT_MS } = {}) {
+  const antrean = []
+  let diputar = null
+  let timer = null
 
-  const synth = window.speechSynthesis
-  const spokenText = normalizeIndonesianTtsText(text)
+  const synth = () => (typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null)
+  const kunci = (item) => `${item.tiketreg ?? item.text}#${item.jumlah_panggil ?? 0}`
+  const info = (item) => ({ page, poli: item.poli ?? null, tiketreg: item.tiketreg ?? null })
 
-  const doSpeak = (voices) => {
+  const putarBerikutnya = () => {
+    if (diputar || antrean.length === 0) return
+    const s = synth()
+    if (!s || typeof SpeechSynthesisUtterance === 'undefined') {
+      const item = antrean.shift()
+      ;(item.onBlocked ?? onBlocked)?.()
+      logAudioError('Browser tidak mendukung Web Speech API (speechSynthesis)', 'TTS_UNSUPPORTED', info(item))
+      return
+    }
+
+    const item = antrean.shift()
+    diputar = item
+    let beres = false
+    const akhiri = (lanjut = true) => {
+      if (beres) return
+      beres = true
+      clearTimeout(timer)
+      diputar = null
+      if (lanjut) putarBerikutnya()
+    }
+
     try {
-      synth.cancel()
-      const utterance = new SpeechSynthesisUtterance(spokenText)
+      const utterance = new SpeechSynthesisUtterance(normalizeIndonesianTtsText(item.text))
       utterance.lang = 'id-ID'
-      utterance.rate = 0.94
+      utterance.rate = 0.9
       utterance.pitch = 1.05
+      const voice = selectBestIndonesianVoice(s.getVoices?.() ?? [])
+      if (voice) utterance.voice = voice
 
-      const voice = selectBestIndonesianVoice(voices)
-      if (voice) {
-        utterance.voice = voice
-      }
-
+      utterance.onend = () => akhiri()
       utterance.onerror = (event) => {
-        const errType = event?.error || 'unknown'
-        if (errType === 'not-allowed' || errType === 'audio-busy') {
-          onBlocked?.()
+        const jenis = event?.error || 'unknown'
+        if (jenis === 'not-allowed') {
+          // Browser memblokir suara sebelum layar disentuh: simpan panggilan, putar lagi setelah audio diaktifkan.
+          antrean.unshift(item)
+          akhiri(false)
+          ;(item.onBlocked ?? onBlocked)?.()
+          logAudioError('Suara diblokir browser sebelum audio diaktifkan', 'TTS_BLOCKED', info(item))
+          return
         }
-        logAudioError(`SpeechSynthesis error: ${errType}`, 'TTS_PLAYBACK_ERROR', {
-          page,
-          poli,
-          tiketreg,
-        })
+        // "interrupted"/"canceled" terjadi saat antrean sengaja dihentikan (halaman ditutup), bukan kerusakan.
+        if (jenis !== 'interrupted' && jenis !== 'canceled') {
+          logAudioError(`SpeechSynthesis error: ${jenis}`, 'TTS_PLAYBACK_ERROR', info(item))
+        }
+        akhiri()
       }
 
-      synth.speak(utterance)
+      timer = setTimeout(() => {
+        logAudioError('Suara panggilan tidak selesai dalam batas waktu', 'TTS_TIMEOUT', info(item))
+        akhiri()
+      }, batasMs)
+      s.speak(utterance)
     } catch (err) {
-      onBlocked?.()
-      logAudioError(err?.message || 'Gagal memutar suara TTS', 'TTS_EXCEPTION', {
-        page,
-        poli,
-        tiketreg,
-      })
+      ;(item.onBlocked ?? onBlocked)?.()
+      logAudioError(err?.message || 'Gagal memutar suara TTS', 'TTS_EXCEPTION', info(item))
+      akhiri()
     }
   }
 
-  const voices = synth.getVoices()
-  if (voices.length > 0) {
-    doSpeak(voices)
-    return
+  return {
+    tambah(item) {
+      if (!item?.text) return
+      const k = kunci(item)
+      if ((diputar && kunci(diputar) === k) || antrean.some((x) => kunci(x) === k)) return
+      antrean.push(item)
+      putarBerikutnya()
+    },
+    // Dipanggil setelah petugas menekan "Aktifkan Audio" (sentuhan pengguna membuka izin suara browser).
+    lanjutkan() {
+      synth()?.resume?.()
+      putarBerikutnya()
+    },
+    hentikan() {
+      antrean.length = 0
+      clearTimeout(timer)
+      diputar = null
+      synth()?.cancel?.()
+    },
+    get jumlah() {
+      return antrean.length + (diputar ? 1 : 0)
+    },
   }
+}
 
-  // Tangani pemuatan voices secara asinkron di browser (Chrome/Edge)
-  let handled = false
-  const handleVoicesChanged = () => {
-    if (handled) return
-    handled = true
-    synth.removeEventListener?.('voiceschanged', handleVoicesChanged)
-    doSpeak(synth.getVoices())
-  }
+// Ucapkan satu kalimat lewat antrean bersama (dipakai tombol "Uji Coba Suara" di Manajemen Antrian).
+// Tidak memotong suara yang sedang diputar.
+// Display TV memakai antrean ini: panggilan diputar bergiliran sampai selesai, tidak saling memotong.
+// `jumlah_panggil` membuat siaran yang sama tidak diputar dua kali, sedangkan Panggil Ulang tetap diputar lagi.
+let antreanBersama = null
+export function speakIndonesianTts(text, options = {}) {
+  const { page = '/display', poli, tiketreg, jumlah_panggil, onBlocked } = options
+  antreanBersama ??= buatAntreanSuara({ page })
+  antreanBersama.tambah({ text, poli, tiketreg, jumlah_panggil: jumlah_panggil ?? Date.now(), onBlocked })
+}
 
-  synth.addEventListener?.('voiceschanged', handleVoicesChanged)
-  setTimeout(() => {
-    if (!handled) {
-      handled = true
-      synth.removeEventListener?.('voiceschanged', handleVoicesChanged)
-      doSpeak(synth.getVoices())
-    }
-  }, 250)
+// Dipanggil setelah tombol "Aktifkan Audio" disentuh: panggilan yang tertahan karena diblokir browser diputar lagi.
+export function lanjutkanSuara() {
+  antreanBersama?.lanjutkan()
 }

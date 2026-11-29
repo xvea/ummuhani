@@ -1,34 +1,34 @@
 'use client'
 
 import api from '@/lib/api'
-import { createKioskSocket } from '@/lib/socket'
-import { speakIndonesianTts } from '@/lib/tts'
+import { createKioskSocket, gabungRuang } from '@/lib/socket'
+import { lanjutkanSuara, speakIndonesianTts } from '@/lib/tts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 const POLI_THEMES = [
   {
-    border: 'border-emerald-200',
+    border: 'border-emerald-400',
     headerBg: 'bg-[#0D631B]',
     tagBg: 'bg-emerald-50 text-[#0D631B]',
     numberText: 'text-[#0D631B]',
     badgeBg: 'bg-[#0D631B] text-white',
   },
   {
-    border: 'border-blue-200',
+    border: 'border-blue-400',
     headerBg: 'bg-[#1D4ED8]',
     tagBg: 'bg-blue-50 text-[#1D4ED8]',
     numberText: 'text-[#1D4ED8]',
     badgeBg: 'bg-[#1D4ED8] text-white',
   },
   {
-    border: 'border-purple-200',
+    border: 'border-purple-400',
     headerBg: 'bg-[#7E22CE]',
     tagBg: 'bg-purple-50 text-[#7E22CE]',
     numberText: 'text-[#7E22CE]',
     badgeBg: 'bg-[#7E22CE] text-white',
   },
   {
-    border: 'border-orange-200',
+    border: 'border-orange-400',
     headerBg: 'bg-[#C2410C]',
     tagBg: 'bg-orange-50 text-[#C2410C]',
     numberText: 'text-[#C2410C]',
@@ -87,6 +87,7 @@ export default function DisplayPage() {
       page: '/display',
       poli: payload.poli,
       tiketreg: payload.tiketreg,
+      jumlah_panggil: payload.jumlah_panggil,
       onBlocked: () => setAudioBlocked(true),
     })
   }, [])
@@ -94,16 +95,8 @@ export default function DisplayPage() {
   const unlockAudio = () => {
     setAudioEnabled(true)
     setAudioBlocked(false)
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.resume()
-        const testUtterance = new SpeechSynthesisUtterance('')
-        testUtterance.lang = 'id-ID'
-        window.speechSynthesis.speak(testUtterance)
-      } catch {
-        // Abaikan
-      }
-    }
+    // Sentuhan ini membuka izin suara browser; panggilan yang tertahan diputar lagi.
+    lanjutkanSuara()
   }
 
   const fetchInitialDisplay = useCallback(async () => {
@@ -118,17 +111,8 @@ export default function DisplayPage() {
       )
       setPolies(openPolies)
 
-      const firstCalled = openPolies.find((p) => p.currentQueue)
-      if (firstCalled?.currentQueue) {
-        setActiveCall((prev) =>
-          prev || {
-            ...firstCalled.currentQueue,
-            nama_poli: firstCalled.poli,
-            lokasi: firstCalled.lokasi,
-            namadokter: firstCalled.namadokter,
-          }
-        )
-      }
+      const terbaru = res.data?.data?.panggilanTerakhir || openPolies.find((p) => p.currentQueue)?.currentQueue
+      if (terbaru) setActiveCall(terbaru)
     } catch (err) {
       console.error('Gagal memuat data awal display:', err)
     }
@@ -174,11 +158,11 @@ export default function DisplayPage() {
   // Socket.io Real-time (tanpa polling HTTP berulang)
   useEffect(() => {
     const socket = createKioskSocket()
+    // Bergabung ulang ke ruang display dan memuat ulang data setiap kali tersambung, termasuk setelah koneksi putus.
+    const lepasRuang = gabungRuang(socket, 'join:display', fetchInitialDisplay)
 
     const handleConnect = () => {
       setSocketConnected(true)
-      socket.emit('join:display')
-      fetchInitialDisplay()
     }
 
     const handleDisconnect = () => {
@@ -228,12 +212,7 @@ export default function DisplayPage() {
       )
 
       if (actionType === 'call' || actionType === 'recall') {
-        setActiveCall((prev) => ({
-          ...queue,
-          nama_poli: queue.poliRef?.poli || prev?.nama_poli || queue.poli,
-          lokasi: queue.poliRef?.lokasi || prev?.lokasi || null,
-          namadokter: queue.dokterRef?.namadokter || prev?.namadokter || null,
-        }))
+        setActiveCall({ ...queue })
       }
     }
 
@@ -243,8 +222,8 @@ export default function DisplayPage() {
         ...prev,
         tiketreg: payload.tiketreg || payload.nomor_tiket || prev?.tiketreg,
         poli: payload.poli || prev?.poli,
-        nama_poli: payload.nama_poli || prev?.nama_poli,
         loket: payload.loket ?? prev?.loket,
+        jumlah_panggil: payload.jumlah_panggil ?? prev?.jumlah_panggil,
       }))
 
       setIsNewCallPulse(true)
@@ -291,6 +270,7 @@ export default function DisplayPage() {
 
     return () => {
       if (pulseTimerRef.current) clearTimeout(pulseTimerRef.current)
+      lepasRuang()
       socket.off('connect', handleConnect)
       socket.off('disconnect', handleDisconnect)
       socket.off('queue:update', handleQueueUpdate)
@@ -303,64 +283,72 @@ export default function DisplayPage() {
 
   const activePoliObj = polies.find((p) => p.kode_poli === activeCall?.poli)
   const heroTicket = activeCall?.tiketreg || '---'
-  const heroPoliName = (activeCall?.nama_poli || activePoliObj?.poli || 'POLIKLINIK UTAMA').toUpperCase()
-  const heroDoctor = activeCall?.namadokter || activePoliObj?.namadokter || null
-  const heroLokasi = (activeCall?.lokasi || activePoliObj?.lokasi || 'LANTAI 1 • RUANG PENDAFTARAN').toUpperCase()
+  const heroPoliName = (activePoliObj?.poli || 'POLIKLINIK UTAMA').toUpperCase()
+  const heroDoctor = activePoliObj?.namadokter || null
+  const heroLokasi = (activePoliObj?.lokasi || 'LANTAI 1 • RUANG PENDAFTARAN').toUpperCase()
   const heroLoketText = activeCall?.loket ? `MENUJU KE LOKET ${activeCall.loket}` : 'MENUJU KE RUANG PERIKSA'
   const currentSlide = HEALTH_SLIDES[slideIndex]
+  // Semua kartu poli dalam satu baris: makin banyak poli buka, angka sedikit diperkecil agar tidak terpotong.
+  const banyakPoli = polies.length > 4
+  const ukuranNomorPoli =
+    polies.length <= 4
+      ? 'text-[clamp(40px,7.4vh,84px)]'
+      : polies.length === 5
+        ? 'text-[clamp(36px,6.4vh,72px)]'
+        : 'text-[clamp(32px,5.6vh,62px)]'
 
   return (
-    <div className="flex min-h-screen w-full flex-col justify-between bg-[url('/bg1.png')] bg-cover bg-no-repeat font-sans select-none">
+    <div className="flex h-screen w-full flex-col overflow-hidden latar-rs font-sans select-none">
       {/* Top Header Bar */}
-      <header className="z-10 flex w-full shrink-0 items-center justify-between bg-white px-8 py-3.5 shadow-sm">
+      <header className="z-10 flex w-full shrink-0 items-center justify-between border-b-2 border-slate-200 bg-white px-[3vw] py-[1.2vh] shadow-md">
         <div className="flex items-center gap-3">
-          <img src="/logo.svg" alt="Logo RS Ummu Hani" height={64} width={96} />
+          <img src="/logo.svg" alt="Logo RS Ummu Hani" className="h-[7vh] min-h-12 w-auto" />
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-6">
           <span
-            className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-extrabold tracking-wide uppercase ${
+            className={`flex items-center gap-2.5 rounded-full px-5 py-[0.8vh] text-[clamp(14px,1.8vh,20px)] font-extrabold tracking-wide uppercase ${
               socketConnected ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FFDAD6] text-[#93000A]'
             }`}
           >
-            <span className={`h-2.5 w-2.5 rounded-full ${socketConnected ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}`} />
+            <span className={`h-3 w-3 rounded-full ${socketConnected ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}`} />
             {socketConnected ? 'ONLINE' : 'TERPUTUS'}
           </span>
 
-          <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-1.5 text-right">
-            <svg className="h-5 w-5 text-[#1E3A8A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="flex items-center gap-3 rounded-2xl border-2 border-slate-200 bg-slate-50 px-5 py-[0.8vh] text-right">
+            <svg className="h-[3.4vh] w-[3.4vh] text-[#1E3A8A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="9" strokeWidth="2" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 7v5l3 2" />
             </svg>
             <div>
-              <div className="text-sm leading-tight font-black text-[#111C2D]">{clock.time}</div>
-              <div className="text-[10px] font-semibold text-slate-500">{clock.date}</div>
+              <div className="text-[clamp(20px,2.8vh,32px)] leading-tight font-black text-[#111C2D]">{clock.time}</div>
+              <div className="text-[clamp(12px,1.5vh,17px)] font-semibold text-slate-500">{clock.date}</div>
             </div>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col justify-between gap-5 px-8 py-5">
+      <main className="flex min-h-0 w-full flex-1 flex-col gap-[2.2vh] px-[3vw] py-[2.2vh]">
         {/* Upper Section: 2-Column Asymmetric Split */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-[1.6vw] lg:grid-cols-12">
           {/* Left Main Call Card */}
           <div
-            className={`relative flex flex-col justify-between overflow-hidden rounded-[24px] border bg-white/95 p-6 shadow-[0_12px_32px_rgba(17,28,45,0.08)] transition-all lg:col-span-7 ${
-              isNewCallPulse ? 'border-[#16A34A] ring-4 ring-[#A3F69C]/60' : 'border-white'
+            className={`relative flex min-h-0 flex-col justify-between overflow-hidden rounded-[28px] border-2 bg-white px-8 py-[2.4vh] shadow-[0_16px_40px_rgba(15,23,42,0.22)] transition-all lg:col-span-7 ${
+              isNewCallPulse ? 'border-[#16A34A] ring-8 ring-[#A3F69C]/70' : 'border-slate-300'
             }`}
           >
-            <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#0D631B] via-[#F59E0B] to-[#0D631B]" />
+            <div className="absolute inset-x-0 top-0 h-2 bg-gradient-to-r from-[#0D631B] via-[#F59E0B] to-[#0D631B]" />
 
             {/* Top Status Pills */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex items-center gap-2.5">
-                <span className="flex items-center gap-1.5 rounded-lg bg-[#0D631B] px-3.5 py-1.5 text-xs font-extrabold tracking-wide text-white uppercase">
+                <span className="flex items-center gap-2 rounded-xl bg-[#0D631B] px-5 py-[0.9vh] text-[clamp(14px,2vh,24px)] font-extrabold tracking-wide text-white uppercase">
                   SEDANG DIPANGGIL
                 </span>
                 {isNewCallPulse && (
-                  <span className="flex animate-pulse items-center gap-1.5 rounded-lg bg-[#FEF3C7] px-3 py-1.5 text-xs font-extrabold text-[#B45309] uppercase">
-                    <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
+                  <span className="flex animate-pulse items-center gap-2 rounded-xl bg-[#FEF3C7] px-4 py-[0.9vh] text-[clamp(14px,2vh,24px)] font-extrabold text-[#B45309] uppercase">
+                    <span className="h-3 w-3 rounded-full bg-[#F59E0B]" />
                     PANGGILAN BARU
                   </span>
                 )}
@@ -369,7 +357,7 @@ export default function DisplayPage() {
               <button
                 type="button"
                 onClick={audioBlocked ? unlockAudio : () => setAudioEnabled((prev) => !prev)}
-                className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase transition ${
+                className={`flex cursor-pointer items-center gap-2 rounded-full px-5 py-[0.9vh] text-[clamp(13px,1.8vh,20px)] font-extrabold uppercase transition hover:brightness-110 active:scale-95 ${
                   audioBlocked
                     ? 'animate-pulse bg-[#FEF3C7] text-[#92400E]'
                     : audioEnabled
@@ -377,7 +365,7 @@ export default function DisplayPage() {
                       : 'bg-slate-200 text-slate-600'
                 }`}
               >
-                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="h-[2.2vh] w-[2.2vh]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -390,21 +378,26 @@ export default function DisplayPage() {
             </div>
 
             {/* Center Hero Display */}
-            <div className="my-6 flex flex-col items-center text-center">
-              <p className="text-xs font-extrabold tracking-widest text-slate-500 uppercase">
+            <div className="flex flex-1 flex-col items-center justify-center text-center">
+              <p className="text-[clamp(16px,2.2vh,26px)] font-extrabold tracking-widest text-slate-500 uppercase">
                 NOMOR ANTRIAN POLIKLINIK UTAMA
               </p>
-              <div className="mt-2 text-7xl font-black tracking-tight text-[#0D631B] md:text-8xl">{heroTicket}</div>
-              <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-5 py-2 text-sm font-black tracking-wide text-[#0D631B] uppercase">
+              <div
+                key={heroTicket}
+                className="mt-[1vh] animate-nomor-masuk text-[clamp(110px,21vh,240px)] leading-none font-black tracking-tight whitespace-nowrap text-[#0D631B]"
+              >
+                {heroTicket}
+              </div>
+              <div className="mt-[2.4vh] inline-flex items-center gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-8 py-[1.2vh] text-[clamp(22px,3.4vh,40px)] font-black tracking-wide whitespace-nowrap text-[#0D631B] uppercase">
                 <span>→ {heroLoketText}</span>
               </div>
             </div>
 
             {/* Bottom Info Bar */}
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50/90 p-4 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0D631B] text-white">
-                  <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-slate-200 bg-slate-50 px-6 py-[1.6vh] sm:flex-row sm:items-center">
+              <div className="flex items-center gap-4">
+                <div className="flex h-[7vh] w-[7vh] shrink-0 items-center justify-center rounded-2xl bg-[#0D631B] text-white">
+                  <svg className="h-[3.8vh] w-[3.8vh]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -414,68 +407,68 @@ export default function DisplayPage() {
                   </svg>
                 </div>
                 <div>
-                  <span className="block text-[10px] font-extrabold tracking-wider text-slate-500 uppercase">
+                  <span className="block text-[clamp(12px,1.6vh,18px)] font-extrabold tracking-wider text-slate-500 uppercase">
                     TUJUAN POLIKLINIK & DOKTER
                   </span>
-                  <span className="block text-base font-black text-[#111C2D] uppercase">{heroPoliName}</span>
-                  {heroDoctor && <span className="block text-xs font-semibold text-slate-600">{heroDoctor}</span>}
+                  <span className="block text-[clamp(20px,3vh,34px)] leading-tight font-black text-[#111C2D] uppercase">{heroPoliName}</span>
+                  {heroDoctor && <span className="block text-[clamp(14px,1.9vh,20px)] font-semibold text-slate-600">{heroDoctor}</span>}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-left sm:text-right">
-                <span className="block text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+              <div className="rounded-xl border-2 border-slate-200 bg-white px-5 py-[1.2vh] text-left sm:text-right">
+                <span className="block text-[clamp(12px,1.5vh,17px)] font-extrabold tracking-wider text-slate-400 uppercase">
                   LOKASI PEMERIKSAAN
                 </span>
-                <span className="block text-sm font-black text-[#0D631B] uppercase">{heroLokasi}</span>
+                <span className="block text-[clamp(18px,2.7vh,30px)] font-black text-[#0D631B] uppercase">{heroLokasi}</span>
               </div>
             </div>
           </div>
 
           {/* Right Media / Health Education Panel */}
-          <div className="flex flex-col overflow-hidden rounded-[24px] border border-white bg-white/95 p-4 shadow-[0_12px_32px_rgba(17,28,45,0.08)] lg:col-span-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-black tracking-wide text-[#111C2D] uppercase">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#1D4ED8]" />
+          <div className="flex min-h-0 flex-col overflow-hidden rounded-[28px] border-2 border-slate-300 bg-white p-[2vh] shadow-[0_16px_40px_rgba(15,23,42,0.22)] lg:col-span-5">
+            <div className="mb-[1.6vh] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 text-[clamp(14px,1.9vh,22px)] font-black tracking-wide text-[#111C2D] uppercase">
+                <span className="h-3 w-3 shrink-0 rounded-sm bg-[#1D4ED8]" />
                 <span>IKLAN LAYANAN MASYARAKAT - KEMENKES & GERMAS</span>
               </div>
-              <span className="flex items-center gap-1.5 rounded-md bg-[#DC2626] px-2.5 py-1 text-[10px] font-black text-white uppercase">
-                <span className="h-1.5 w-1.5 rounded-full bg-white" />
+              <span className="flex shrink-0 items-center gap-2 rounded-lg bg-[#DC2626] px-3 py-[0.6vh] text-[clamp(12px,1.5vh,16px)] font-black text-white uppercase">
+                <span className="h-2 w-2 rounded-full bg-white" />
                 LIVE BROADCAST
               </span>
             </div>
 
-            <div className="relative flex flex-1 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#0284C7] via-[#0369A1] to-[#065F46] p-5 text-white">
+            <div className="relative flex flex-1 flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-[#0284C7] via-[#0369A1] to-[#065F46] p-[2.6vh] text-white">
               <div className="flex items-center justify-between">
-                <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-xs">
+                <span className="rounded-full bg-white/15 px-4 py-[0.5vh] text-[clamp(12px,1.6vh,18px)] font-bold backdrop-blur-xs">
                   Kemenkes RI Edukasi Sehat
                 </span>
-                <span className="rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-bold">1080p HD</span>
+                <span className="rounded-md bg-black/30 px-3 py-[0.4vh] text-[clamp(11px,1.4vh,16px)] font-bold">1080p HD</span>
               </div>
 
-              <div className="my-6 flex flex-col items-center text-center">
+              <div className="flex flex-1 flex-col items-center justify-center text-center">
                 <button
                   type="button"
                   onClick={() => setMediaPlaying((prev) => !prev)}
                   aria-label={mediaPlaying ? 'Jeda edukasi' : 'Putar edukasi'}
-                  className="mb-4 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/40 bg-white/20 backdrop-blur-xs transition hover:bg-white/30"
+                  className="mb-[2vh] flex h-[7vh] w-[7vh] cursor-pointer items-center justify-center rounded-full border border-white/40 bg-white/20 backdrop-blur-xs transition hover:scale-110 hover:bg-white/30 active:scale-95"
                 >
                   {mediaPlaying ? (
-                    <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
+                    <svg className="h-[2.6vh] w-[2.6vh]" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
                     </svg>
                   ) : (
-                    <svg className="ml-0.5 h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
+                    <svg className="ml-0.5 h-[2.6vh] w-[2.6vh]" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M8 5v14l11-7z" />
                     </svg>
                   )}
                 </button>
-                <h3 className="text-lg leading-snug font-black">{currentSlide.title}</h3>
-                <p className="mt-2 max-w-sm text-xs leading-relaxed text-white/90">{currentSlide.body}</p>
+                <h3 className="text-[clamp(24px,3.6vh,42px)] leading-snug font-black">{currentSlide.title}</h3>
+                <p className="mt-[1.6vh] max-w-2xl text-[clamp(15px,2.1vh,24px)] leading-relaxed text-white/90">{currentSlide.body}</p>
               </div>
 
-              <div className="flex items-center justify-between gap-3 text-[11px] font-semibold text-white/85">
+              <div className="flex items-center justify-between gap-4 text-[clamp(12px,1.6vh,18px)] font-semibold text-white/85">
                 <span>Edukasi Visual Aktif</span>
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/25">
                   <div className="h-full w-2/3 rounded-full bg-white" />
                 </div>
                 <span>{currentSlide.duration}</span>
@@ -485,13 +478,13 @@ export default function DisplayPage() {
         </div>
 
         {/* Bottom Section: Open Polies Grid */}
-        <section aria-label="Daftar Antrian Poliklinik Terbuka">
+        <section aria-label="Daftar Antrian Poliklinik Terbuka" className="h-[26vh] shrink-0">
           {polies.length === 0 ? (
-            <div className="rounded-2xl border border-white bg-white/85 p-6 text-center text-sm font-bold text-slate-500">
+            <div className="flex h-full items-center justify-center rounded-3xl border-2 border-slate-300 bg-white text-[clamp(16px,2.4vh,28px)] font-bold text-slate-500 shadow-[0_16px_40px_rgba(15,23,42,0.22)]">
               Belum ada poliklinik yang dibuka saat ini.
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid h-full auto-cols-fr grid-flow-col gap-[1.6vw]">
               {polies.map((poli, idx) => {
                 const theme = POLI_THEMES[idx % POLI_THEMES.length]
                 const currentNumber = poli.currentQueue?.tiketreg || '---'
@@ -501,46 +494,53 @@ export default function DisplayPage() {
                 return (
                   <div
                     key={poli.kode_poli}
-                    className={`flex flex-col justify-between rounded-2xl border ${theme.border} bg-white/95 p-4 shadow-[0_6px_20px_rgba(17,28,45,0.05)]`}
+                    className={`flex min-w-0 flex-col justify-between rounded-3xl border-2 ${theme.border} bg-white px-[1.2vw] py-[1.8vh] shadow-[0_12px_32px_rgba(15,23,42,0.2)]`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center justify-between gap-2">
                       <span
-                        className={`truncate rounded-lg px-3 py-1 text-[11px] font-black tracking-wide text-white uppercase ${theme.headerBg}`}
+                        className={`min-w-0 truncate rounded-xl py-[0.7vh] font-black tracking-wide text-white uppercase ${theme.headerBg} ${
+                          banyakPoli ? 'px-3 text-[clamp(12px,1.6vh,18px)]' : 'px-4 text-[clamp(13px,1.8vh,20px)]'
+                        }`}
                       >
                         {poli.poli}
                       </span>
-                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${theme.tagBg}`}>
-                        Poli {String(poli.urutan || idx + 1).padStart(2, '0')}
-                      </span>
+                      {!banyakPoli && (
+                        <span className={`shrink-0 rounded-full px-3 py-[0.4vh] text-[clamp(12px,1.5vh,16px)] font-extrabold ${theme.tagBg}`}>
+                          Poli {String(poli.urutan || idx + 1).padStart(2, '0')}
+                        </span>
+                      )}
                     </div>
 
-                    <div className="my-3 flex items-center justify-between gap-2">
-                      <div>
-                        <span className="block text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
-                          NOMOR ANTRIAN
-                        </span>
-                        <span className={`block text-4xl leading-none font-black tracking-tight ${theme.numberText}`}>
-                          {currentNumber}
-                        </span>
-                      </div>
-
-                      <div className="text-right">
+                    <div className="flex min-w-0 flex-col gap-[0.5vh]">
+                      <div className={`flex items-center gap-2 ${banyakPoli ? 'justify-start' : 'justify-between'}`}>
+                        {!banyakPoli && (
+                          <span className="truncate text-[clamp(12px,1.5vh,17px)] font-extrabold tracking-wider text-slate-400 uppercase">
+                            NOMOR ANTRIAN
+                          </span>
+                        )}
                         <span
-                          className={`inline-block rounded-md px-2.5 py-1 text-[10px] font-black uppercase ${
+                          className={`shrink-0 rounded-lg px-3 py-[0.5vh] text-[clamp(12px,1.6vh,18px)] font-black uppercase ${
                             isServing ? theme.badgeBg : 'bg-slate-200 text-slate-600'
                           }`}
                         >
                           {isServing ? 'DILAYANI' : 'MENUNGGU'}
                         </span>
-                        <span className="mt-1 block text-[11px] font-bold text-slate-500">
-                          Berikutnya: {nextNumber}
-                        </span>
                       </div>
+                      <span className={`block ${ukuranNomorPoli} leading-none font-black tracking-tight whitespace-nowrap ${theme.numberText}`}>
+                        {currentNumber}
+                      </span>
+                      <span className="truncate text-[clamp(12px,1.6vh,18px)] font-bold text-slate-500">
+                        Berikutnya: {nextNumber}
+                      </span>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] font-semibold text-slate-500">
+                    <div
+                      className={`flex min-w-0 border-t-2 border-slate-100 pt-[1vh] text-[clamp(12px,1.6vh,18px)] font-semibold text-slate-500 ${
+                        banyakPoli ? 'flex-col' : 'items-center justify-between gap-2'
+                      }`}
+                    >
                       <span className="truncate">{poli.namadokter || `Dokter ${poli.poli}`}</span>
-                      <span className="ml-2 shrink-0">{poli.lokasi || 'Lantai 1'}</span>
+                      <span className={banyakPoli ? 'truncate' : 'shrink-0'}>{poli.lokasi || 'Lantai 1'}</span>
                     </div>
                   </div>
                 )
