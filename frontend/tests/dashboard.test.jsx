@@ -58,6 +58,31 @@ describe('Kerangka dashboard Petugas Loket', () => {
     expect(screen.getByText('Dashboard (Panel Loket)').closest('a').getAttribute('aria-current')).toBe('page')
   })
 
+  it('garis penanda menu aktif pindah ke menu baru dan isi halaman beranimasi saat pindah menu', () => {
+    sesi(petugas)
+    const animate = vi.fn()
+    HTMLElement.prototype.animate = animate
+    const { container, rerender } = render(<DashboardShell role="petugas">isi</DashboardShell>)
+    const penanda = container.querySelector('nav[aria-label="Menu dashboard"] > span[aria-hidden="true"]')
+    expect(penanda.style.opacity).toBe('1')
+
+    pathname = '/dashboard/petugas/antrian'
+    rerender(<DashboardShell role="petugas">isi</DashboardShell>)
+
+    expect(screen.getByText('Manajemen Antrian').closest('a').getAttribute('aria-current')).toBe('page')
+    expect(penanda.style.opacity).toBe('1')
+    expect(animate).toHaveBeenCalledTimes(2)
+    delete HTMLElement.prototype.animate
+  })
+
+  it('garis penanda disembunyikan bila halaman tidak cocok dengan menu mana pun', () => {
+    pathname = '/dashboard/petugas-lain'
+    sesi(petugas)
+    const { container } = render(<DashboardShell role="petugas">isi</DashboardShell>)
+    const penanda = container.querySelector('nav[aria-label="Menu dashboard"] > span[aria-hidden="true"]')
+    expect(penanda.style.opacity).toBe('0')
+  })
+
   it('menu yang halamannya belum dibuat tidak bisa diklik', () => {
     pathname = '/dashboard/admin'
     sesi(admin)
