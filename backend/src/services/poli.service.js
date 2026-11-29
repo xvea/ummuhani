@@ -41,8 +41,10 @@ function validatePoli(data, { partial = false } = {}) {
     if (typeof data.poli !== 'string' || !data.poli.trim()) errors.poli = 'wajib diisi';
     else if (data.poli.trim().length > 100) errors.poli = 'maksimal 100 karakter';
   }
-  if (!partial || data.huruf_antrian !== undefined) {
+  if (data.huruf_antrian !== undefined && data.huruf_antrian !== null && data.huruf_antrian !== '') {
     if (!normalizeHurufAntrian(data.huruf_antrian)) errors.huruf_antrian = 'wajib diisi 1-3 karakter, diawali huruf (contoh A)';
+  } else if (partial && data.huruf_antrian === '') {
+    errors.huruf_antrian = 'wajib diisi 1-3 karakter, diawali huruf (contoh A)';
   }
   if (data.deskripsi !== undefined && data.deskripsi !== null && (typeof data.deskripsi !== 'string' || data.deskripsi.length > 150)) {
     errors.deskripsi = 'harus berupa string maksimal 150 karakter';
@@ -63,9 +65,28 @@ async function assertHurufAvailable(huruf, exceptKode = null) {
   }
 }
 
+async function deriveUniqueHurufAntrian(kodePoli, namaPoli) {
+  const existing = await prisma.poli.findMany({ select: { huruf_antrian: true } });
+  const used = new Set(existing.map((row) => row.huruf_antrian.toUpperCase()));
+  const rawCandidates = `${kodePoli || ''}${namaPoli || ''}`.toUpperCase().replace(/[^A-Z]/g, '');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (const ch of `${rawCandidates}${alphabet}`) {
+    if (!used.has(ch)) return ch;
+  }
+  for (let suffix = 1; suffix <= 99; suffix += 1) {
+    for (const ch of alphabet) {
+      const candidate = `${ch}${suffix}`;
+      if (candidate.length <= 3 && !used.has(candidate)) return candidate;
+    }
+  }
+  throw new AppError(409, 'Tidak ada huruf antrian tersedia');
+}
+
 export async function createPoli(data) {
   validatePoli(data);
-  const huruf = normalizeHurufAntrian(data.huruf_antrian);
+  const huruf = (data.huruf_antrian !== undefined && data.huruf_antrian !== null && data.huruf_antrian !== '')
+    ? normalizeHurufAntrian(data.huruf_antrian)
+    : await deriveUniqueHurufAntrian(data.kode_poli, data.poli);
   await assertHurufAvailable(huruf);
   let urutan = data.urutan;
   if (urutan === undefined) {

@@ -6,7 +6,7 @@ export function generateToken(user) {
     login: user.login,
     grupuser: user.grupuser,
     poli: user.poli ?? null
-  }, env.jwtSecret, { expiresIn: env.jwtExpiresIn, noTimestamp: true });
+  }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
 }
 
 export function verifyToken(token) {

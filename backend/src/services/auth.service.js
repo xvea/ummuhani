@@ -74,23 +74,59 @@ export async function getMe(login) {
   return publicUser(user);
 }
 
+const STAFF_SELECT = {
+  login: true,
+  namalengkap: true,
+  grupuser: true,
+  poli: true,
+  aktif: true,
+  nip: true,
+  loket: true,
+  terakhir_login: true
+};
+
 export async function listStaff() {
   return prisma.user.findMany({
     where: { grupuser: 'petugas' },
-    select: { login: true, namalengkap: true, grupuser: true, poli: true },
+    select: STAFF_SELECT,
     orderBy: { namalengkap: 'asc' }
   });
 }
 
 async function validateAssignedPoli(poli) {
-  if (!poli) return null;
-  const codes = [String(poli).trim().toUpperCase()].filter(Boolean);
-  if (codes.length && codes[0].length > 20) throw new AppError(400, 'Kode poli maksimal 20 karakter');
+  if (poli === undefined || poli === null || String(poli).trim() === '') return null;
+  const rawCodes = String(poli).split(',').map((item) => item.trim().toUpperCase()).filter(Boolean);
+  const codes = [...new Set(rawCodes)];
+  if (!codes.length) return null;
+  if (codes.some((code) => code.length > 20)) throw new AppError(400, 'Kode poli maksimal 20 karakter');
+  const joined = codes.join(',');
+  if (joined.length > 50) throw new AppError(400, 'Daftar poli penugasan maksimal 50 karakter');
   const rows = await prisma.poli.findMany({ where: { kode_poli: { in: codes } }, select: { kode_poli: true } });
   const found = new Set(rows.map((row) => row.kode_poli));
   const invalid = codes.filter((code) => !found.has(code));
   if (invalid.length) throw new AppError(400, 'Poli penugasan tidak ditemukan', { poli: invalid });
-  return codes.join(',');
+  return joined;
+}
+
+function parseOptionalNip(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string' || value.trim().length > 30) throw new AppError(400, 'nip harus berupa string maksimal 30 karakter');
+  return value.trim();
+}
+
+function parseOptionalLoket(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const num = typeof value === 'number' ? value : Number.parseInt(String(value), 10);
+  if (!Number.isInteger(num) || num < 1) throw new AppError(400, 'loket harus berupa bilangan bulat lebih dari 0');
+  return num;
+}
+
+function parseOptionalAktif(value) {
+  if (value === undefined) return undefined;
+  if (![0, 1, true, false].includes(value)) throw new AppError(400, 'aktif harus bernilai 0 atau 1');
+  return value === true || value === 1 ? 1 : 0;
 }
 
 export async function createStaff(data) {
@@ -98,10 +134,23 @@ export async function createStaff(data) {
   if (typeof data.namalengkap !== 'string' || !data.namalengkap.trim() || data.namalengkap.trim().length > 50) throw new AppError(400, 'namalengkap wajib diisi dan maksimal 50 karakter');
   if (typeof data.password !== 'string' || data.password.length < 8) throw new AppError(400, 'Password minimal 8 karakter');
   const poli = await validateAssignedPoli(data.poli ?? null);
+  const nip = parseOptionalNip(data.nip);
+  const loket = parseOptionalLoket(data.loket);
+  const aktif = parseOptionalAktif(data.aktif);
   const password = await hashPassword(data.password);
   const user = await prisma.user.create({
-    data: { login: data.login.trim(), password, namalengkap: data.namalengkap.trim(), poli, grupuser: 'petugas', token: null },
-    select: { login: true, namalengkap: true, grupuser: true, poli: true }
+    data: {
+      login: data.login.trim(),
+      password,
+      namalengkap: data.namalengkap.trim(),
+      poli,
+      grupuser: 'petugas',
+      token: null,
+      ...(nip !== undefined ? { nip } : {}),
+      ...(loket !== undefined ? { loket } : {}),
+      ...(aktif !== undefined ? { aktif } : {})
+    },
+    select: STAFF_SELECT
   });
   return user;
 }
@@ -114,10 +163,16 @@ export async function updateStaff(login, data) {
   const update = {};
   if (data.namalengkap !== undefined) {
     if (typeof data.namalengkap !== 'string' || !data.namalengkap.trim()) throw new AppError(400, 'namalengkap tidak boleh kosong');
+    if (data.namalengkap.trim().length > 50) throw new AppError(400, 'namalengkap maksimal 50 karakter');
     update.namalengkap = data.namalengkap.trim();
   }
   if (data.poli !== undefined) update.poli = await validateAssignedPoli(data.poli);
-  if (data.namalengkap !== undefined && data.namalengkap.trim().length > 50) throw new AppError(400, 'namalengkap maksimal 50 karakter');
+  if (data.nip !== undefined) update.nip = parseOptionalNip(data.nip);
+  if (data.loket !== undefined) update.loket = parseOptionalLoket(data.loket);
+  if (data.aktif !== undefined) {
+    update.aktif = parseOptionalAktif(data.aktif);
+    if (update.aktif === 0) update.token = null;
+  }
   if (data.password !== undefined && data.password !== '') {
     if (typeof data.password !== 'string' || data.password.length < 8) throw new AppError(400, 'Password baru minimal 8 karakter');
     update.password = await hashPassword(data.password);
@@ -127,7 +182,7 @@ export async function updateStaff(login, data) {
 
   return prisma.user.update({
     where: { login }, data: update,
-    select: { login: true, namalengkap: true, grupuser: true, poli: true }
+    select: STAFF_SELECT
   });
 }
 

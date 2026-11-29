@@ -59,8 +59,15 @@ export async function createQueue({ poliCode, norm = null, dokter = null, jenisa
         // Kunci baris poli selama nomor dihitung: tiket untuk poli yang sama dibuat bergiliran
         // sehingga beberapa Kiosk yang menekan bersamaan tidak saling mengunci (deadlock)
         // dan tidak mendapat nomor ganda. Status buka/tutup juga dicek ulang di dalam kunci.
-        const locked = await tx.$queryRaw`SELECT aktifonline FROM Poli WHERE kode_poli = ${code} FOR UPDATE`;
+        const locked = await tx.$queryRaw`SELECT aktifonline, kuota FROM Poli WHERE kode_poli = ${code} FOR UPDATE`;
         if (Number(locked[0]?.aktifonline) !== 1) throw new AppError(409, 'Poli sedang tutup', { code: 'POLI_CLOSED' });
+        const kuota = locked[0]?.kuota !== null && locked[0]?.kuota !== undefined ? Number(locked[0].kuota) : null;
+        if (kuota !== null && kuota > 0) {
+          const totalHariIni = await tx.pendaftaran.count({ where: { tanggalberobat: date, poli: code } });
+          if (totalHariIni >= kuota) {
+            throw new AppError(409, 'Kuota antrian poli hari ini sudah penuh', { code: 'POLI_FULL', kuota });
+          }
+        }
         const last = await tx.pendaftaran.findFirst({
           where: { tanggalberobat: date, poli: code },
           orderBy: { noantripoli: 'desc' }, select: { noantripoli: true }
@@ -76,7 +83,11 @@ export async function createQueue({ poliCode, norm = null, dokter = null, jenisa
             jenisantrian: jenisantrian || 'Umum', status_pendaftaran: QUEUE_STATUS.WAITING
           }
         });
-        await tx.taskAntrian.create({ data: { kodebooking, tanggal: date, task1: new Date() } });
+        await tx.taskAntrian.upsert({
+          where: { kodebooking },
+          create: { kodebooking, tanggal: date, task1: new Date() },
+          update: {}
+        });
         return created;
       }, { maxWait: 10000, timeout: 10000 });
       break;
@@ -128,7 +139,7 @@ export async function callNext({ poliCode, user }) {
     if (activeQueue) throw new AppError(409, 'Masih ada antrean yang sedang dipanggil; selesaikan, recall, atau lewati antrean tersebut terlebih dahulu', { tiketreg: activeQueue.tiketreg });
     const queue = await tx.pendaftaran.findFirst({
       where: { poli: poliCode, tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.WAITING },
-      orderBy: { noantripoli: 'asc' }, select: { noindex: true, tiketreg: true, tanggalberobat: true }
+      orderBy: { noantripoli: 'asc' }, select: { noindex: true, tiketreg: true, kodebooking: true, tanggalberobat: true }
     });
     if (!queue) throw new AppError(404, 'Tidak ada antrian menunggu', { code: 'QUEUE_EMPTY' });
     // Waktu dipanggil, petugas, dan loket dicatat untuk rekap waktu tunggu dan durasi layanan loket.
@@ -143,6 +154,7 @@ export async function callNext({ poliCode, user }) {
       }
     });
     if (changed.count !== 1) throw new AppError(409, 'Antrian baru saja diproses petugas lain; silakan ulangi');
+    await catatTask(tx, queue.kodebooking, TASK.DIPANGGIL);
     return queue;
   }, { isolationLevel: 'Serializable' });
   return actionResult(await fetchQueue(updated.tiketreg, updated.tanggalberobat), 'call');
@@ -183,6 +195,7 @@ export async function finish(tiketreg, user, date = todayDate()) {
       data: { status_pendaftaran: QUEUE_STATUS.DONE }
     });
     if (changed.count !== 1) throw new AppError(409, 'Status antrian berubah; muat ulang data dan coba lagi');
+    await catatTask(tx, queue.kodebooking, TASK.SELESAI);
     await catatTask(tx, queue.kodebooking, TASK.SELESAI_DI_LOKET);
   });
   return actionResult(await fetchQueue(tiketreg, date), 'done');

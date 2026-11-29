@@ -41,14 +41,18 @@ export class SocketManager {
 
   emitTTS({ queue, actionType }) {
     if (!queue) return;
+    const namaPoli = queue.poliRef?.poli ?? queue.poli;
+    const nomorTiket = queue.nomor_tiket ?? queue.tiketreg;
+    const loketText = queue.loket ? `, loket ${queue.loket}` : '';
     const payload = {
       actionType,
       tiketreg: queue.tiketreg,
-      nomor_tiket: queue.nomor_tiket ?? queue.tiketreg,
+      nomor_tiket: nomorTiket,
       noantripoli: queue.noantripoli,
       poli: queue.poli,
-      nama_poli: queue.poliRef?.poli ?? queue.poli,
-      text: `Nomor antrian ${queue.noantripoli}, silakan menuju ${queue.poliRef?.poli ?? queue.poli}`
+      nama_poli: namaPoli,
+      loket: queue.loket ?? null,
+      text: `Nomor antrian ${nomorTiket}, silakan menuju ${namaPoli}${loketText}`
     };
     this.io.to('room:display').emit('queue:tts', payload);
     this.io.to(`poli:${queue.poli}`).emit('queue:tts', payload);
