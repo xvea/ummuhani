@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import api from '@/lib/api'
+import { createKioskSocket } from '@/lib/socket'
 import { useEffect, useState } from 'react'
 
 export default function KioskWelcomePage() {
@@ -34,7 +35,15 @@ export default function KioskWelcomePage() {
     fetchAntrianSummary()
 
     const interval = setInterval(fetchAntrianSummary, 15000)
-    return () => clearInterval(interval)
+    const socket = createKioskSocket()
+    socket.emit('join:kiosk')
+    socket.on('queue:update', fetchAntrianSummary)
+
+    return () => {
+      clearInterval(interval)
+      socket.off('queue:update', fetchAntrianSummary)
+      socket.disconnect()
+    }
   }, [])
 
   return (

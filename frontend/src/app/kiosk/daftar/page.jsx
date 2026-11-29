@@ -2,7 +2,8 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 import api from '@/lib/api'
-import { Suspense, useEffect, useState } from 'react'
+import { createKioskSocket } from '@/lib/socket'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 
 function getPoliIcon(namaPoli = '', isOpen = true) {
   const name = namaPoli.toLowerCase()
@@ -118,6 +119,8 @@ function PilihPoliContent() {
 
   const [poliList, setPoliList] = useState([])
   const [loading, setLoading] = useState(true)
+  const [submittingPoli, setSubmittingPoli] = useState(null)
+  const [errorModal, setErrorModal] = useState(null)
   const [currentTime, setCurrentTime] = useState('')
 
   useEffect(() => {
@@ -137,35 +140,97 @@ function PilihPoliContent() {
     return () => clearInterval(timer)
   }, [])
 
-  useEffect(() => {
-    const fetchAllPoli = async () => {
-      setLoading(true)
-      try {
-        const res = await api.get('/poli')
-        const rawData = res.data?.data || res.data || []
+  const fetchAllPoli = useCallback(async () => {
+    try {
+      const res = await api.get('/poli')
+      const rawData = res.data?.data || res.data || []
 
-        // Urutan sudah ditentukan Backend: poli Buka dulu, lalu urutan dari Admin, lalu nama.
-        setPoliList(Array.isArray(rawData) ? rawData : [])
-      } catch (err) {
-        console.error('Gagal mengambil daftar poliklinik:', err)
-      } finally {
-        setLoading(false)
-      }
+      // Urutan sudah ditentukan Backend: poli Buka dulu, lalu urutan dari Admin, lalu nama.
+      setPoliList(Array.isArray(rawData) ? rawData : [])
+    } catch (err) {
+      console.error('Gagal mengambil daftar poliklinik:', err)
+    } finally {
+      setLoading(false)
     }
-
-    fetchAllPoli()
   }, [])
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      if (active) await fetchAllPoli()
+    })()
+
+    const socket = createKioskSocket()
+    socket.emit('join:kiosk')
+    socket.on('poli:update', fetchAllPoli)
+    socket.on('poli:status', fetchAllPoli)
+
+    return () => {
+      active = false
+      socket.off('poli:update', fetchAllPoli)
+      socket.off('poli:status', fetchAllPoli)
+      socket.disconnect()
+    }
+  }, [fetchAllPoli])
 
   const totalOpenPoli = poliList.filter((p) => p.aktifonline === 1 || p.aktifonline === true).length
 
-  const handleSelectPoli = (poli) => {
+  const handleSelectPoli = async (poli) => {
     const isOpen = poli.aktifonline === 1 || poli.aktifonline === true
-    if (!isOpen) return
-    console.log('Poli dipilih:', {
-      jenisPasien: isBpjs ? 'BPJS' : 'Umum',
-      kode_poli: poli.kode_poli,
-      nama_poli: poli.poli,
-    })
+    if (!isOpen || submittingPoli) return
+
+    setSubmittingPoli(poli.kode_poli)
+    setErrorModal(null)
+
+    try {
+      const res = await api.post('/antrian', {
+        poli: poli.kode_poli,
+        jenisantrian: isBpjs ? 'BPJS' : 'Umum',
+      })
+      const ticket = res.data?.data || res.data
+
+      let sisaAntrian = Math.max(0, (Number(ticket?.noantripoli) || 1) - 1)
+      try {
+        const displayRes = await api.get(`/antrian/display?poli=${encodeURIComponent(poli.kode_poli)}`)
+        const polies = displayRes.data?.data?.polies || []
+        const matched = polies.find((p) => p.kode_poli === poli.kode_poli) || polies[0]
+        if (matched && typeof matched.totalMenunggu === 'number') {
+          sisaAntrian = Math.max(0, matched.totalMenunggu - 1)
+        }
+      } catch {
+        // Fallback ke perhitungan noantripoli - 1 jika display gagal dimuat
+      }
+
+      const ticketPayload = {
+        ...ticket,
+        nama_poli: ticket?.poliRef?.poli || poli.poli,
+        nama_dokter: ticket?.dokterRef?.namadokter || poli.namadokter || null,
+        sisa_antrian: sisaAntrian,
+        jenis_pasien: isBpjs ? 'BPJS' : 'Umum',
+      }
+
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem('kiosk_last_ticket', JSON.stringify(ticketPayload))
+      }
+
+      const tiketParam = ticket?.tiketreg || ticket?.nomor_tiket || ''
+      router.push(`/kiosk/tiket${tiketParam ? `?tiket=${encodeURIComponent(tiketParam)}` : ''}`)
+    } catch (err) {
+      const errData = err?.response?.data
+      const code = errData?.details?.code
+      const message =
+        errData?.message ||
+        (code === 'POLI_CLOSED'
+          ? 'Poli sedang tutup. Silakan pilih poliklinik lain.'
+          : code === 'POLI_FULL'
+            ? 'Kuota antrian poli hari ini sudah penuh.'
+            : 'Gagal mengambil nomor antrian. Silakan coba lagi.')
+
+      setErrorModal({ code, message, poliName: poli.poli })
+      fetchAllPoli()
+    } finally {
+      setSubmittingPoli(null)
+    }
   }
 
   return (
@@ -440,6 +505,58 @@ function PilihPoliContent() {
           <span className="font-bold tracking-wide text-[#334155]">KIOSK ID: KSK-UMH-01</span>
         </div>
       </footer>
+
+      {submittingPoli && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex flex-col items-center gap-4 rounded-3xl bg-white px-10 py-8 shadow-2xl">
+            <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#A3F69C] border-t-[#0D631B]" />
+            <p className="text-base font-extrabold text-[#111C2D]">Sedang mencetak tiket antrian...</p>
+          </div>
+        </div>
+      )}
+
+      {errorModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-6 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-3xl border border-white bg-white p-8 text-center shadow-2xl">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFDAD6] text-[#93000A]">
+              <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2.4}
+                  d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+                />
+              </svg>
+            </div>
+            <h3 className="text-xl font-black text-[#111C2D]">
+              {errorModal.code === 'POLI_CLOSED'
+                ? 'Poliklinik Sedang Tutup'
+                : errorModal.code === 'POLI_FULL'
+                  ? 'Kuota Antrian Penuh'
+                  : 'Tidak Dapat Mengambil Antrian'}
+            </h3>
+            {errorModal.poliName && (
+              <p className="mt-1 text-sm font-bold text-[#0D631B]">{errorModal.poliName}</p>
+            )}
+            <p className="mt-3 text-sm font-medium text-[#334155]">{errorModal.message}</p>
+            <button
+              type="button"
+              onClick={() => setErrorModal(null)}
+              className="mt-6 w-full cursor-pointer rounded-2xl bg-[#0D631B] px-6 py-3.5 text-base font-extrabold text-white shadow-md transition hover:bg-[#002204]"
+            >
+              Tutup & Pilih Poli Lain
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
