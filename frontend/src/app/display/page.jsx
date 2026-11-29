@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 const POLI_THEMES = [
   {
     border: 'border-emerald-400',
+    // Kotak timbul: garis, warna bawah gradien, dan alas bayangan sesuai warna poli.
+    timbul: '[--timbul-garis:#34D399] [--timbul-bawah:#E3F6EC] [--timbul-alas:rgba(13,99,27,0.35)]',
     headerBg: 'bg-[#0D631B]',
     tagBg: 'bg-emerald-50 text-[#0D631B]',
     numberText: 'text-[#0D631B]',
@@ -15,6 +17,8 @@ const POLI_THEMES = [
   },
   {
     border: 'border-blue-400',
+    // Kotak timbul: garis, warna bawah gradien, dan alas bayangan sesuai warna poli.
+    timbul: '[--timbul-garis:#60A5FA] [--timbul-bawah:#E2EDFD] [--timbul-alas:rgba(29,78,216,0.35)]',
     headerBg: 'bg-[#1D4ED8]',
     tagBg: 'bg-blue-50 text-[#1D4ED8]',
     numberText: 'text-[#1D4ED8]',
@@ -22,6 +26,8 @@ const POLI_THEMES = [
   },
   {
     border: 'border-purple-400',
+    // Kotak timbul: garis, warna bawah gradien, dan alas bayangan sesuai warna poli.
+    timbul: '[--timbul-garis:#C084FC] [--timbul-bawah:#F1E6FC] [--timbul-alas:rgba(126,34,206,0.35)]',
     headerBg: 'bg-[#7E22CE]',
     tagBg: 'bg-purple-50 text-[#7E22CE]',
     numberText: 'text-[#7E22CE]',
@@ -29,6 +35,8 @@ const POLI_THEMES = [
   },
   {
     border: 'border-orange-400',
+    // Kotak timbul: garis, warna bawah gradien, dan alas bayangan sesuai warna poli.
+    timbul: '[--timbul-garis:#FB923C] [--timbul-bawah:#FDEBDC] [--timbul-alas:rgba(194,65,12,0.35)]',
     headerBg: 'bg-[#C2410C]',
     tagBg: 'bg-orange-50 text-[#C2410C]',
     numberText: 'text-[#C2410C]',
@@ -300,29 +308,30 @@ export default function DisplayPage() {
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden latar-rs font-sans select-none">
       {/* Top Header Bar */}
-      <header className="z-10 flex w-full shrink-0 items-center justify-between border-b-2 border-slate-200 bg-white px-[3vw] py-[1.2vh] shadow-md">
+      <header className="z-10 flex w-full shrink-0 items-center justify-between border-b-2 border-slate-200 bg-white px-[3vw] py-[0.3vh] shadow-md">
         <div className="flex items-center gap-3">
-          <img src="/logo.svg" alt="Logo RS Ummu Hani" className="h-[7vh] min-h-12 w-auto" />
+          {/* Logo dibuat sebanding tinggi header (U6) */}
+          <img src="/logo.svg" alt="Logo RS Ummu Hani" className="h-[9.4vh] min-h-14 w-auto" />
         </div>
 
         <div className="flex items-center gap-6">
           <span
-            className={`flex items-center gap-2.5 rounded-full px-5 py-[0.8vh] text-[clamp(14px,1.8vh,20px)] font-extrabold tracking-wide uppercase ${
-              socketConnected ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#FFDAD6] text-[#93000A]'
+            className={`kotak-timbul flex items-center gap-2.5 rounded-full px-5 py-[0.8vh] text-[clamp(14px,1.8vh,20px)] font-extrabold tracking-wide uppercase ${
+              socketConnected ? 'timbul-hijau text-[#166534]' : 'timbul-merah text-[#93000A]'
             }`}
           >
             <span className={`h-3 w-3 rounded-full ${socketConnected ? 'bg-[#16A34A]' : 'bg-[#DC2626]'}`} />
             {socketConnected ? 'ONLINE' : 'TERPUTUS'}
           </span>
 
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-slate-200 bg-slate-50 px-5 py-[0.8vh] text-right">
+          <div className="kotak-timbul timbul-biru flex items-center gap-3 rounded-2xl px-5 py-[0.8vh] text-right">
             <svg className="h-[3.4vh] w-[3.4vh] text-[#1E3A8A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="9" strokeWidth="2" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 7v5l3 2" />
             </svg>
             <div>
               <div className="text-[clamp(20px,2.8vh,32px)] leading-tight font-black text-[#111C2D]">{clock.time}</div>
-              <div className="text-[clamp(12px,1.5vh,17px)] font-semibold text-slate-500">{clock.date}</div>
+              <div className="text-[clamp(12px,1.5vh,17px)] font-semibold text-slate-600">{clock.date}</div>
             </div>
           </div>
         </div>
@@ -334,8 +343,8 @@ export default function DisplayPage() {
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-[1.6vw] lg:grid-cols-12">
           {/* Left Main Call Card */}
           <div
-            className={`relative flex min-h-0 flex-col justify-between overflow-hidden rounded-[28px] border-2 bg-white px-8 py-[2.4vh] shadow-[0_16px_40px_rgba(15,23,42,0.22)] transition-all lg:col-span-7 ${
-              isNewCallPulse ? 'border-[#16A34A] ring-8 ring-[#A3F69C]/70' : 'border-slate-300'
+            className={`kotak-timbul relative flex min-h-0 flex-col justify-between gap-[1.6vh] overflow-hidden rounded-[28px] px-8 py-[2vh] transition-all lg:col-span-7 ${
+              isNewCallPulse ? 'ring-8 ring-[#A3F69C]/70 [--timbul-garis:#16A34A]' : ''
             }`}
           >
             <div className="absolute inset-x-0 top-0 h-2 bg-gradient-to-r from-[#0D631B] via-[#F59E0B] to-[#0D631B]" />
@@ -384,17 +393,17 @@ export default function DisplayPage() {
               </p>
               <div
                 key={heroTicket}
-                className="mt-[1vh] animate-nomor-masuk text-[clamp(110px,21vh,240px)] leading-none font-black tracking-tight whitespace-nowrap text-[#0D631B]"
+                className="mt-[1vh] animate-nomor-masuk text-[clamp(100px,18.5vh,210px)] leading-none font-black tracking-tight whitespace-nowrap text-[#0D631B]"
               >
                 {heroTicket}
               </div>
-              <div className="mt-[2.4vh] inline-flex items-center gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-8 py-[1.2vh] text-[clamp(22px,3.4vh,40px)] font-black tracking-wide whitespace-nowrap text-[#0D631B] uppercase">
+              <div className="mt-[1.8vh] inline-flex items-center gap-3 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-8 py-[1.2vh] text-[clamp(22px,3.4vh,40px)] font-black tracking-wide whitespace-nowrap text-[#0D631B] uppercase">
                 <span>→ {heroLoketText}</span>
               </div>
             </div>
 
             {/* Bottom Info Bar */}
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-slate-200 bg-slate-50 px-6 py-[1.6vh] sm:flex-row sm:items-center">
+            <div className="kotak-timbul timbul-hijau flex flex-col justify-between gap-4 rounded-2xl px-6 py-[1.6vh] sm:flex-row sm:items-center">
               <div className="flex items-center gap-4">
                 <div className="flex h-[7vh] w-[7vh] shrink-0 items-center justify-center rounded-2xl bg-[#0D631B] text-white">
                   <svg className="h-[3.8vh] w-[3.8vh]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -407,7 +416,7 @@ export default function DisplayPage() {
                   </svg>
                 </div>
                 <div>
-                  <span className="block text-[clamp(12px,1.6vh,18px)] font-extrabold tracking-wider text-slate-500 uppercase">
+                  <span className="block text-[clamp(12px,1.6vh,18px)] font-extrabold tracking-wider text-slate-600 uppercase">
                     TUJUAN POLIKLINIK & DOKTER
                   </span>
                   <span className="block text-[clamp(20px,3vh,34px)] leading-tight font-black text-[#111C2D] uppercase">{heroPoliName}</span>
@@ -415,8 +424,8 @@ export default function DisplayPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl border-2 border-slate-200 bg-white px-5 py-[1.2vh] text-left sm:text-right">
-                <span className="block text-[clamp(12px,1.5vh,17px)] font-extrabold tracking-wider text-slate-400 uppercase">
+              <div className="kotak-timbul rounded-xl px-5 py-[1.2vh] text-left sm:text-right">
+                <span className="block text-[clamp(12px,1.5vh,17px)] font-extrabold tracking-wider text-slate-600 uppercase">
                   LOKASI PEMERIKSAAN
                 </span>
                 <span className="block text-[clamp(18px,2.7vh,30px)] font-black text-[#0D631B] uppercase">{heroLokasi}</span>
@@ -425,7 +434,7 @@ export default function DisplayPage() {
           </div>
 
           {/* Right Media / Health Education Panel */}
-          <div className="flex min-h-0 flex-col overflow-hidden rounded-[28px] border-2 border-slate-300 bg-white p-[2vh] shadow-[0_16px_40px_rgba(15,23,42,0.22)] lg:col-span-5">
+          <div className="kotak-timbul flex min-h-0 flex-col overflow-hidden rounded-[28px] p-[2vh] lg:col-span-5">
             <div className="mb-[1.6vh] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 text-[clamp(14px,1.9vh,22px)] font-black tracking-wide text-[#111C2D] uppercase">
                 <span className="h-3 w-3 shrink-0 rounded-sm bg-[#1D4ED8]" />
@@ -480,7 +489,7 @@ export default function DisplayPage() {
         {/* Bottom Section: Open Polies Grid */}
         <section aria-label="Daftar Antrian Poliklinik Terbuka" className="h-[26vh] shrink-0">
           {polies.length === 0 ? (
-            <div className="flex h-full items-center justify-center rounded-3xl border-2 border-slate-300 bg-white text-[clamp(16px,2.4vh,28px)] font-bold text-slate-500 shadow-[0_16px_40px_rgba(15,23,42,0.22)]">
+            <div className="flex h-full items-center justify-center kotak-timbul rounded-3xl text-[clamp(16px,2.4vh,28px)] font-bold text-slate-600">
               Belum ada poliklinik yang dibuka saat ini.
             </div>
           ) : (
@@ -494,7 +503,7 @@ export default function DisplayPage() {
                 return (
                   <div
                     key={poli.kode_poli}
-                    className={`flex min-w-0 flex-col justify-between rounded-3xl border-2 ${theme.border} bg-white px-[1.2vw] py-[1.8vh] shadow-[0_12px_32px_rgba(15,23,42,0.2)]`}
+                    className={`kotak-timbul ${theme.timbul} flex min-w-0 flex-col justify-between rounded-3xl px-[1.2vw] py-[1.8vh]`}
                   >
                     <div className="flex min-w-0 items-center justify-between gap-2">
                       <span
@@ -514,7 +523,7 @@ export default function DisplayPage() {
                     <div className="flex min-w-0 flex-col gap-[0.5vh]">
                       <div className={`flex items-center gap-2 ${banyakPoli ? 'justify-start' : 'justify-between'}`}>
                         {!banyakPoli && (
-                          <span className="truncate text-[clamp(12px,1.5vh,17px)] font-extrabold tracking-wider text-slate-400 uppercase">
+                          <span className="truncate text-[clamp(12px,1.5vh,17px)] font-extrabold tracking-wider text-slate-500 uppercase">
                             NOMOR ANTRIAN
                           </span>
                         )}
@@ -535,7 +544,7 @@ export default function DisplayPage() {
                     </div>
 
                     <div
-                      className={`flex min-w-0 border-t-2 border-slate-100 pt-[1vh] text-[clamp(12px,1.6vh,18px)] font-semibold text-slate-500 ${
+                      className={`flex min-w-0 border-t border-slate-300/70 pt-[1vh] text-[clamp(12px,1.6vh,18px)] font-semibold text-slate-600 ${
                         banyakPoli ? 'flex-col' : 'items-center justify-between gap-2'
                       }`}
                     >
