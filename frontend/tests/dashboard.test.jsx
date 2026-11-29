@@ -5,6 +5,8 @@ import DashboardShell from '@/components/dashboard/DashboardShell'
 import { formatLoket, MENU, menuAktif } from '@/components/dashboard/menu'
 import PanelLoketPage from '@/app/dashboard/petugas/page'
 import PendaftaranPasienPage from '@/app/dashboard/petugas/pendaftaran/page'
+import ManajemenAntrianPage from '@/app/dashboard/petugas/antrian/page'
+import JadwalDokterPage from '@/app/dashboard/petugas/jadwal-dokter/page'
 
 let pathname = '/dashboard/petugas'
 
@@ -351,4 +353,106 @@ describe('Tampilan Pendaftaran Pasien (Chat 6)', () => {
       expect(footer.textContent).toMatch(/Petugas: Siti Aminah/)
     })
   })
+
+  it('Simpan & Cetak mencetak lembar Bukti Pendaftaran saja, setelah lembar itu tampil', async () => {
+    apiPendaftaran()
+    api.post.mockResolvedValue({ data: { success: true } })
+    const isiSaatCetak = []
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      const lembar = document.body.querySelector('[data-testid="bukti-pendaftaran"]')
+      isiSaatCetak.push({ teks: lembar?.textContent || '', diBody: lembar?.parentElement === document.body })
+    })
+    render(
+      <DashboardShell role="petugas">
+        <PendaftaranPasienPage />
+      </DashboardShell>
+    )
+    await waitFor(() => expect(screen.getByRole('option', { name: /Poli Umum/ })).toBeTruthy())
+
+    // Isian belum lengkap: tidak ada yang dicetak.
+    fireEvent.click(screen.getByRole('button', { name: /Simpan & Cetak Bukti Pendaftaran/ }))
+    expect(screen.getByRole('alert').textContent).toMatch(/wajib diisi/)
+    expect(print).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByPlaceholderText('Nama lengkap sesuai KTP'), { target: { value: 'Budi Santoso' } })
+    fireEvent.change(screen.getByDisplayValue('-- Pilih Poliklinik --'), { target: { value: 'UMUM' } })
+    fireEvent.click(screen.getByRole('button', { name: /Simpan & Cetak Bukti Pendaftaran/ }))
+
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
+    const [cetak] = isiSaatCetak
+    expect(cetak.diBody).toBe(true)
+    expect(cetak.teks).toMatch(/Bukti Pendaftaran Rawat Jalan/)
+    expect(cetak.teks).toMatch(/Budi Santoso/)
+    expect(cetak.teks).toMatch(/Poli Umum/)
+    expect(cetak.teks).toMatch(/Petugas: Siti Aminah/)
+    expect(cetak.teks).not.toMatch(/wajib diisi|\bSEP\b/)
+
+    // Setelah dialog cetak ditutup, lembar bukti dilepas lagi.
+    fireEvent(window, new Event('afterprint'))
+    await waitFor(() => expect(document.body.querySelector('[data-testid="bukti-pendaftaran"]')).toBeNull())
+    print.mockRestore()
+  })
 })
+
+describe('Tampilan Manajemen Antrian & Jadwal Dokter (Chat 6)', () => {
+  const antrian = (tiketreg, status) => ({
+    tiketreg,
+    noindex: tiketreg,
+    poli: 'UMUM',
+    poliRef: { poli: 'Poli Umum', lokasi: 'Lantai 1' },
+    jenisantrian: 'BPJS',
+    status_pendaftaran: status,
+    jamdatang: '08:00:00',
+    tanggalperiksa: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }),
+  })
+
+  function apiDaftar() {
+    api.get.mockImplementation((url) => {
+      if (url === '/auth/me') return Promise.resolve({ data: { success: true, data: petugas } })
+      if (url === '/poli') {
+        return Promise.resolve({
+          data: { success: true, data: [{ kode_poli: 'UMUM', poli: 'Poli Umum', aktifonline: 1, kuota: 40 }] },
+        })
+      }
+      if (String(url).startsWith('/antrian/display')) return Promise.resolve({ data: { success: true, data: { polies: [] } } })
+      if (String(url).startsWith('/antrian')) {
+        return Promise.resolve({ data: { success: true, data: [antrian('A-001', 'waiting'), antrian('A-002', 'done')] } })
+      }
+      return Promise.resolve({ data: { success: true, data: [] } })
+    })
+  }
+
+  const KATA_LUAR = [/real-?time/i, /SIMRS/i, /LIVE SERVER/i, /Bridg/i, /VClaim/i, /SatuSehat/i, /\bSEP\b/]
+
+  it('Manajemen Antrian: subjudul baru, tanpa tulisan sistem luar, baris tabel bergaris, kartu statistik timbul', async () => {
+    pathname = '/dashboard/petugas/antrian'
+    apiDaftar()
+    const { container } = render(
+      <DashboardShell role="petugas">
+        <ManajemenAntrianPage />
+      </DashboardShell>
+    )
+    await waitFor(() => expect(screen.getAllByText('A-001').length).toBeGreaterThan(0))
+    expect(screen.getByText('Monitoring dan pengelolaan antrian pendaftaran serta poli')).toBeTruthy()
+    for (const kata of KATA_LUAR) expect(container.textContent).not.toMatch(kata)
+    const baris = container.querySelectorAll('tbody tr')
+    expect(baris.length).toBeGreaterThan(0)
+    baris.forEach((tr) => expect(tr.className).toContain('baris-rs'))
+    expect(container.querySelector('[data-kartu="MENUNGGU ANTRIAN"]').className).toContain('timbul-amber')
+  })
+
+  it('Jadwal Dokter: tanpa tulisan real-time atau sistem luar dan baris tabel bergaris', async () => {
+    pathname = '/dashboard/petugas/jadwal-dokter'
+    apiDaftar()
+    const { container } = render(
+      <DashboardShell role="petugas">
+        <JadwalDokterPage />
+      </DashboardShell>
+    )
+    await waitFor(() => expect(screen.getAllByText('Poli Umum').length).toBeGreaterThan(0))
+    expect(screen.getByText('Status kehadiran dokter, jam praktik, dan kuota pasien hari ini')).toBeTruthy()
+    for (const kata of KATA_LUAR) expect(container.textContent).not.toMatch(kata)
+    container.querySelectorAll('tbody tr').forEach((tr) => expect(tr.className).toContain('baris-rs'))
+  })
+})
+
