@@ -4,6 +4,7 @@ import api from '@/lib/api'
 import DashboardShell from '@/components/dashboard/DashboardShell'
 import { formatLoket, MENU, menuAktif } from '@/components/dashboard/menu'
 import PanelLoketPage from '@/app/dashboard/petugas/page'
+import PendaftaranPasienPage from '@/app/dashboard/petugas/pendaftaran/page'
 
 let pathname = '/dashboard/petugas'
 
@@ -13,6 +14,14 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/lib/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('@/lib/socket', () => ({
+  createKioskSocket: () => ({
+    emit: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    disconnect: vi.fn(),
+  }),
+}))
 
 const petugas = { login: 'siti.loket1', namalengkap: 'Siti Aminah', grupuser: 'petugas', loket: 1 }
 const admin = { login: 'admin', namalengkap: 'Administrator', grupuser: 'admin', loket: null }
@@ -50,15 +59,19 @@ describe('Kerangka dashboard Petugas Loket', () => {
   })
 
   it('menu yang halamannya belum dibuat tidak bisa diklik', () => {
-    sesi(petugas)
-    render(<DashboardShell role="petugas">isi</DashboardShell>)
-    const pendaftaran = screen.getByText('Pendaftaran Pasien').closest('[aria-disabled]')
-    expect(pendaftaran.getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText('Pendaftaran Pasien').closest('a')).toBeNull()
+    pathname = '/dashboard/admin'
+    sesi(admin)
+    render(<DashboardShell role="admin">isi</DashboardShell>)
+    const rekap = screen.getByText('Rekap Antrian').closest('[aria-disabled]')
+    expect(rekap.getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByText('Rekap Antrian').closest('a')).toBeNull()
   })
 
   it('menampilkan isi halaman dan data pengguna untuk halaman di dalamnya', async () => {
-    sesi(petugas)
+    api.get.mockImplementation((url) => {
+      if (url === '/auth/me') return Promise.resolve({ data: { success: true, data: petugas } })
+      return Promise.resolve({ data: { success: true, data: [] } })
+    })
     render(
       <DashboardShell role="petugas">
         <PanelLoketPage />
@@ -66,6 +79,34 @@ describe('Kerangka dashboard Petugas Loket', () => {
     )
     expect(screen.getByText('Dashboard Panel Loket')).toBeTruthy()
     await waitFor(() => expect(screen.getByText(/Selamat bertugas, Siti Aminah/)).toBeTruthy())
+  })
+
+  it('halaman Pendaftaran Pasien dapat mencari pasien berdasarkan No. RM', async () => {
+    api.get.mockImplementation((url) => {
+      if (url === '/auth/me') return Promise.resolve({ data: { success: true, data: petugas } })
+      if (url === '/poli') {
+        return Promise.resolve({ data: { success: true, data: [{ kode_poli: 'UMUM', poli: 'Poli Umum', aktifonline: 1 }] } })
+      }
+      if (url === '/pasien/000001') {
+        return Promise.resolve({ data: { success: true, data: { norm: '000001', nama: 'Budi Santoso' } } })
+      }
+      return Promise.resolve({ data: { success: true, data: [] } })
+    })
+
+    render(
+      <DashboardShell role="petugas">
+        <PendaftaranPasienPage />
+      </DashboardShell>
+    )
+
+    const input = screen.getByPlaceholderText(/Masukkan No\. RM pasien/i)
+    fireEvent.change(input, { target: { value: '000001' } })
+    fireEvent.click(screen.getByText('Cari Pasien'))
+
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith('/pasien/000001')
+      expect(screen.getByText('Budi Santoso')).toBeTruthy()
+    })
   })
 })
 
