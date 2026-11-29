@@ -64,7 +64,7 @@ test('poli yang ditutup saat tiket sedang diproses tidak mengeluarkan tiket', { 
   await assert.rejects(createQueue({ poliCode: 'UMUM' }), (error) => error.details?.code === 'POLI_CLOSED');
 });
 
-test('panggil mencatat waktu dipanggil, petugas, dan loket tanpa mengisi task3', { skip: skipDb }, async () => {
+test('panggil mencatat waktu dipanggil, petugas, loket, dan task3 (US-019 & US-038)', { skip: skipDb }, async () => {
   await buatPoli();
   const petugas = await buatPetugas({ loket: 2 });
   await createQueue({ poliCode: 'UMUM' });
@@ -74,7 +74,7 @@ test('panggil mencatat waktu dipanggil, petugas, dan loket tanpa mengisi task3',
   assert.equal(queue.jumlah_panggil, 1);
   assert.equal(queue.petugas, 'petugas.tes');
   assert.equal(queue.loket, 2);
-  assert.equal(queue.task.task3, null);
+  assert.ok(queue.task.task3 instanceof Date);
 });
 
 test('panggil ulang menambah jumlah panggilan tanpa mengubah waktu dipanggil', { skip: skipDb }, async () => {
@@ -87,14 +87,14 @@ test('panggil ulang menambah jumlah panggilan tanpa mengubah waktu dipanggil', {
   assert.equal(ulang.waktu_dipanggil.getTime(), dipanggil.waktu_dipanggil.getTime());
 });
 
-test('selesai di loket mengubah status done dan mencatat task2 (bukan task5)', { skip: skipDb }, async () => {
+test('selesai di loket mengubah status done dan mencatat task5 serta task2 (US-022 & US-038)', { skip: skipDb }, async () => {
   await buatPoli();
   await createQueue({ poliCode: 'UMUM' });
   await callNext({ poliCode: 'UMUM', user: admin });
   const { queue } = await finish('A-001', admin);
   assert.equal(queue.status_pendaftaran, 'done');
+  assert.ok(queue.task.task5 instanceof Date);
   assert.ok(queue.task.task2 instanceof Date);
-  assert.equal(queue.task.task5, null);
 });
 
 test('selesai sebelum dipanggil ditolak tanpa mengubah data (AD #8)', { skip: skipDb }, async () => {
@@ -114,12 +114,15 @@ test('lewati mengubah status menjadi skipped', { skip: skipDb }, async () => {
   assert.equal(queue.status_pendaftaran, 'skipped');
 });
 
-test('rekap menghitung waktu tunggu dan durasi layanan sebagai angka', { skip: skipDb }, async () => {
+test('rekap menghitung waktu tunggu (task1->task3) dan durasi layanan (task3->task5) sebagai angka', { skip: skipDb }, async () => {
   await buatPoli();
   const tiket = await createQueue({ poliCode: 'UMUM' });
   // Atur waktu supaya durasi pasti: tiket 08:00, dipanggil 08:10, selesai 08:15.
   const dasar = new Date('2026-11-28T01:00:00.000Z');
-  await prisma.taskAntrian.update({ where: { kodebooking: tiket.kodebooking }, data: { task1: dasar, task2: new Date(dasar.getTime() + 15 * 60000) } });
+  await prisma.taskAntrian.update({
+    where: { kodebooking: tiket.kodebooking },
+    data: { task1: dasar, task3: new Date(dasar.getTime() + 10 * 60000), task5: new Date(dasar.getTime() + 15 * 60000) }
+  });
   await prisma.pendaftaran.update({
     where: { kodebooking: tiket.kodebooking },
     data: { status_pendaftaran: 'done', waktu_dipanggil: new Date(dasar.getTime() + 10 * 60000) }
@@ -131,4 +134,23 @@ test('rekap menghitung waktu tunggu dan durasi layanan sebagai angka', { skip: s
   assert.equal(rekap.rows[0].durasi_tunggu_label, '10 menit 0 detik');
   assert.equal(rekap.summary.selesai, 1);
   assert.doesNotThrow(() => JSON.stringify(rekap));
+});
+
+test('kuota poli harian menolak tiket saat kuota penuh (US-012 / US-014)', { skip: skipDb }, async () => {
+  await buatPoli({ kuota: 2 });
+  await createQueue({ poliCode: 'UMUM' });
+  await createQueue({ poliCode: 'UMUM' });
+  await assert.rejects(createQueue({ poliCode: 'UMUM' }), (error) => {
+    assert.equal(error.status, 409);
+    assert.equal(error.details?.code, 'POLI_FULL');
+    return true;
+  });
+});
+
+test('stored procedure sp_reset_antrean_harian mengembalikan nomor 1 untuk poli tanpa antrian hari ini (US-037)', { skip: skipDb }, async () => {
+  await buatPoli();
+  const rows = await prisma.$queryRawUnsafe('CALL sp_reset_antrean_harian()');
+  assert.ok(Array.isArray(rows) && rows.length >= 1);
+  const first = rows[0];
+  assert.equal(Number(first.f4 ?? first.next_noantripoli), 1);
 });

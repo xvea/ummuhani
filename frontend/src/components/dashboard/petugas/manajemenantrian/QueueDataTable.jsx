@@ -1,0 +1,110 @@
+'use client'
+
+const STATUS_BADGE = {
+  called: { label: 'SEDANG DILAYANI', cls: 'bg-sky-100 text-sky-800', codeCls: 'bg-sky-100 text-sky-900' },
+  waiting: { label: 'MENUNGGU', cls: 'bg-amber-100 text-amber-800', codeCls: 'bg-amber-100 text-amber-900' },
+  done: { label: 'SELESAI', cls: 'bg-emerald-100 text-[#0D631B]', codeCls: 'bg-slate-100 text-slate-700' },
+  skipped: { label: 'DILEWATI', cls: 'bg-red-100 text-red-700', codeCls: 'bg-red-100 text-red-800' },
+}
+
+export default function QueueDataTable({ rows, page, totalPages, totalCount, onPageChange }) {
+  return (
+    <div className="overflow-hidden rounded-3xl border border-white bg-white/95 shadow-sm">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[820px] text-left text-xs">
+          <thead className="border-b border-slate-100 bg-slate-50/80 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+            <tr>
+              <th className="px-4 py-3.5">No Antrian</th>
+              <th className="px-4 py-3.5">No RM</th>
+              <th className="px-4 py-3.5">Nama Pasien</th>
+              <th className="px-4 py-3.5">Poli Tujuan</th>
+              <th className="px-4 py-3.5">Dokter Pemeriksa</th>
+              <th className="px-4 py-3.5">Penjamin</th>
+              <th className="px-4 py-3.5">Status Antrian</th>
+              <th className="px-4 py-3.5">Waktu Tiket</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="px-4 py-10 text-center font-semibold text-slate-500">
+                  Tidak ada data antrian yang sesuai dengan filter.
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => {
+                const st = STATUS_BADGE[row.status_pendaftaran] || STATUS_BADGE.waiting
+                const isBpjs = (row.jenisantrian || 'Umum').toLowerCase() === 'bpjs'
+                return (
+                  <tr key={row.tiketreg || row.noindex} className="transition hover:bg-slate-50/70">
+                    <td className="px-4 py-3">
+                      <span className={`inline-block rounded-lg px-2.5 py-1.5 font-black tabular-nums ${st.codeCls}`}>
+                        {row.tiketreg}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-600">{row.norm || '-'}</td>
+                    <td className="px-4 py-3 font-bold text-slate-800">{row.pasien?.nama || 'Pasien Pendaftaran'}</td>
+                    <td className="px-4 py-3">
+                      <span className="block font-extrabold text-sky-800">{row.poliRef?.poli || row.poli}</span>
+                      {row.poliRef?.lokasi && (
+                        <span className="block text-[10px] text-slate-400">{row.poliRef.lokasi}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-600">
+                      {row.dokterRef?.namadokter || 'Dokter Poli'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                          isBpjs ? 'bg-emerald-50 text-[#0D631B]' : 'bg-sky-50 text-sky-700'
+                        }`}
+                      >
+                        {isBpjs ? 'BPJS' : 'Umum'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase ${st.cls}`}>
+                        {st.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-bold text-slate-700 tabular-nums">
+                      {row.jamdatang ? `${String(row.jamdatang).slice(0, 5)} WIB` : '--:-- WIB'}
+                    </td>
+                  </tr>
+                )
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Pagination */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500">
+        <span>
+          Menampilkan <strong>{rows.length}</strong> dari <strong>{totalCount}</strong> antrian
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+            className="rounded-lg border border-slate-200 px-3 py-1 font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+          >
+            ‹ Sebelumnya
+          </button>
+          <span className="rounded-lg bg-[#0D631B] px-3 py-1 font-extrabold text-white">
+            {page} / {Math.max(1, totalPages)}
+          </span>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+            className="rounded-lg border border-slate-200 px-3 py-1 font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+          >
+            Selanjutnya ›
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

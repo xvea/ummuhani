@@ -15,10 +15,12 @@ test('poli baru berstatus Tutup dan mendapat urutan terakhir', { skip: skipDb },
   assert.equal(baru.urutan, 4);
 });
 
-test('huruf antrian wajib dan tidak boleh dipakai dua poli', { skip: skipDb }, async () => {
+test('huruf antrian opsional (auto-derive unik) dan tidak boleh dipakai dua poli', { skip: skipDb }, async () => {
   await buatPoli();
-  await assert.rejects(createPoli({ kode_poli: 'ANAK', poli: 'Poli Anak' }), (error) => error.status === 400 && Boolean(error.details.fields.huruf_antrian));
-  await assert.rejects(createPoli({ kode_poli: 'ANAK', poli: 'Poli Anak', huruf_antrian: 'A' }), (error) => error.status === 409);
+  const auto = await createPoli({ kode_poli: 'ANAK', poli: 'Poli Anak' });
+  assert.ok(/^[A-Z][A-Z0-9]{0,2}$/.test(auto.huruf_antrian));
+  assert.notEqual(auto.huruf_antrian, 'A');
+  await assert.rejects(createPoli({ kode_poli: 'GIGI', poli: 'Poli Gigi', huruf_antrian: 'A' }), (error) => error.status === 409);
   await assert.rejects(updatePoli('UMUM', { huruf_antrian: '1A' }), (error) => error.status === 400);
 });
 
