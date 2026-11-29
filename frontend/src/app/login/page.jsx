@@ -123,14 +123,14 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-[url('/bg1.png')] bg-cover bg-no-repeat p-4">
+    <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden latar-rs p-4">
       <div className="mb-6 flex flex-col items-center text-center">
         <img src="/logo.svg" alt="Logo RS Ummu Hani" height={75} width={100} />
         <span className="text-xs font-semibold tracking-widest text-emerald-800 uppercase">Rumah Sakit Umum</span>
-        <p className="mt-1 text-xs font-medium text-slate-500">Portal Masuk Petugas Loket &amp; Administrator</p>
+        <p className="mt-1 text-xs font-semibold text-slate-700">Portal Masuk Petugas Loket &amp; Administrator</p>
       </div>
 
-      <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-8 shadow-xl shadow-slate-200/50">
+      <div className="kotak-rs w-full max-w-md rounded-2xl p-8">
         <div className="mb-6 text-center">
           <h1 className="text-lg font-bold text-slate-800">Masuk untuk Memulai Sesi Anda</h1>
           <p className="mt-0.5 text-xs text-slate-400">Gunakan identitas dinas yang terdaftar pada SIMRS</p>
@@ -277,7 +277,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 py-3 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition duration-150 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-70"
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 py-3 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition duration-150 hover:-translate-y-0.5 hover:bg-emerald-700 hover:shadow-lg active:scale-[0.98] active:bg-emerald-800 disabled:opacity-70 disabled:hover:translate-y-0"
           >
             {loading ? 'Memproses...' : 'Sign In'}
             {!loading && (

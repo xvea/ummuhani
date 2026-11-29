@@ -257,7 +257,7 @@ function PilihPoliContent() {
   }
 
   return (
-    <div className="flex h-screen w-full flex-col justify-between overflow-hidden bg-[url('/bg1.png')] bg-cover bg-no-repeat font-sans select-none">
+    <div className="flex h-screen w-full flex-col justify-between overflow-hidden latar-rs font-sans select-none">
       <header className="z-20 flex w-full shrink-0 items-center justify-between bg-white px-10 py-4 shadow-sm">
         <div className="flex items-center gap-3">
           <img src="/logo.svg" alt="Logo RS Ummu Hani" height={75} width={100} />
@@ -272,7 +272,7 @@ function PilihPoliContent() {
             <button
               type="button"
               onClick={() => router.push('/kiosk')}
-              className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white bg-white px-6 py-3.5 text-sm font-extrabold tracking-wide text-[#111C2D] shadow-sm transition hover:bg-slate-50 active:scale-[0.98]"
+              className="kotak-rs interaksi-rs flex cursor-pointer items-center gap-3 rounded-2xl px-6 py-3.5 text-sm font-extrabold tracking-wide text-[#111C2D] hover:bg-slate-50"
             >
               <svg className="h-5 w-5 text-[#111C2D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -325,7 +325,7 @@ function PilihPoliContent() {
             </div>
 
             {/* Pill Loket Buka & Jam */}
-            <div className="flex shrink-0 items-center gap-4 rounded-2xl border border-white bg-white/95 px-4 py-2.5 shadow-sm">
+            <div className="kotak-rs flex shrink-0 items-center gap-4 rounded-2xl px-4 py-2.5">
               <div className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-[#0D631B] uppercase">
                 <svg
                   className="h-4 w-4 text-[#0D631B]"
@@ -359,7 +359,7 @@ function PilihPoliContent() {
               ))}
             </div>
           ) : poliList.length === 0 ? (
-            <div className="flex h-full items-center justify-center rounded-3xl border border-white bg-white/75 p-10 text-center">
+            <div className="kotak-rs flex h-full items-center justify-center rounded-3xl p-10 text-center">
               <p className="text-base font-bold text-[#334155]">Belum ada data poliklinik yang terdaftar.</p>
             </div>
           ) : (
@@ -374,10 +374,10 @@ function PilihPoliContent() {
                   <div
                     key={poli.kode_poli}
                     onClick={() => handleSelectPoli(poli)}
-                    className={`relative flex h-[190px] overflow-hidden rounded-[24px] transition-all ${
+                    className={`relative flex h-[190px] overflow-hidden rounded-[24px] ${
                       isOpen
-                        ? 'cursor-pointer border border-white bg-white/95 shadow-[0_8px_24px_rgba(17,28,45,0.05)] hover:bg-white hover:shadow-md active:scale-[0.99]'
-                        : 'cursor-pointer border border-white/60 bg-[#CCE2F8]/55 opacity-85'
+                        ? 'kotak-rs interaksi-rs cursor-pointer hover:border-[#0D631B]/60'
+                        : 'interaksi-rs cursor-pointer border-2 border-slate-400/50 bg-[#DCE8F5] opacity-90 shadow-[0_6px_16px_rgba(15,23,42,0.1)]'
                     }`}
                   >
                     {/* Strip Vertikal Kiri (Hijau saat Buka, Abu/Biru saat Tutup) */}
@@ -492,7 +492,7 @@ function PilihPoliContent() {
       </main>
 
       {/* ================= FOOTER KIOSK (STICKY / FIXED DI BAWAH) ================= */}
-      <footer className="z-20 flex w-full shrink-0 items-center justify-between border-t border-[#BFCABA]/30 bg-white/90 px-10 py-4 text-xs text-[#334155]">
+      <footer className="z-20 flex w-full shrink-0 items-center justify-between border-t-2 border-slate-300 bg-white px-10 py-4 text-xs text-[#334155]">
         <div className="flex items-center gap-3.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFDAD6] text-lg font-black text-[#93000A]">
             *

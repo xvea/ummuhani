@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import api from '@/lib/api'
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { formatLoket, MENU, menuAktif } from './menu'
 
 // Kerangka halaman Petugas Loket dan Admin: sidebar menu, jam, kartu pengguna, dan tombol Keluar Sistem.
@@ -67,11 +67,44 @@ function JamWib() {
   )
 }
 
+function kurangiAnimasi() {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
 export default function DashboardShell({ role, children }) {
   const pathname = usePathname()
   const menu = MENU[role]
   const [user, setUser] = useState(null)
   const [keluar, setKeluar] = useState(false)
+  const navRef = useRef(null)
+  const penandaRef = useRef(null)
+  const isiRef = useRef(null)
+
+  // Garis penanda menu aktif meluncur ke menu yang baru dipilih (posisi diatur langsung di DOM, tanpa state).
+  useLayoutEffect(() => {
+    const penanda = penandaRef.current
+    const aktif = navRef.current?.querySelector('[aria-current="page"]')
+    if (!penanda) return
+    if (!aktif) {
+      penanda.style.opacity = '0'
+      return
+    }
+    penanda.style.transform = `translateY(${aktif.offsetTop}px)`
+    penanda.style.height = `${aktif.offsetHeight}px`
+    penanda.style.opacity = '1'
+  }, [pathname])
+
+  // Isi halaman muncul dengan transisi halus setiap kali pindah menu.
+  useEffect(() => {
+    if (kurangiAnimasi()) return
+    isiRef.current?.animate?.(
+      [
+        { opacity: 0, transform: 'translateY(10px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 320, easing: 'ease-out' }
+    )
+  }, [pathname])
 
   useEffect(() => {
     let aktif = true
@@ -101,14 +134,19 @@ export default function DashboardShell({ role, children }) {
 
   return (
     <SesiContext.Provider value={{ user }}>
-      <div className="flex min-h-screen bg-slate-50">
-        <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
+      <div className="latar-dashboard flex min-h-screen">
+        <aside className="sticky top-0 z-10 flex h-screen w-64 shrink-0 flex-col border-r-2 border-slate-200 bg-white shadow-[4px_0_24px_rgba(15,23,42,0.08)]">
           <div className="px-6 pt-6 pb-4">
             <img src="/logo.svg" alt="Logo RS Ummu Hani" width={150} height={60} className="h-auto w-36" />
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-4" aria-label="Menu dashboard">
+          <nav ref={navRef} className="relative flex-1 overflow-y-auto px-4" aria-label="Menu dashboard">
             <p className="mb-2 px-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">{menu.judul}</p>
+            <span
+              ref={penandaRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-1 w-1.5 rounded-full bg-emerald-500 opacity-0 transition-[transform,height,opacity] duration-300 ease-out motion-reduce:transition-none"
+            />
             <ul className="space-y-1">
               {menu.item.map((item) => {
                 const aktifMenu = menuAktif(pathname, item, menu.item[0].href)
@@ -131,8 +169,10 @@ export default function DashboardShell({ role, children }) {
                       <Link
                         href={item.href}
                         aria-current={aktifMenu ? 'page' : undefined}
-                        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition ${
-                          aktifMenu ? 'bg-emerald-700 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all duration-200 active:scale-[0.97] motion-reduce:transition-none ${
+                          aktifMenu
+                            ? 'bg-emerald-700 text-white shadow-md shadow-emerald-700/25'
+                            : 'text-slate-600 hover:translate-x-1 hover:bg-emerald-50 hover:text-emerald-800'
                         }`}
                       >
                         {isi}
@@ -152,7 +192,7 @@ export default function DashboardShell({ role, children }) {
             </ul>
           </nav>
 
-          <div className="m-4 rounded-2xl border border-slate-100 bg-slate-50 p-4">
+          <div className="m-4 rounded-2xl border-2 border-slate-200 bg-slate-50 p-4">
             <p className="truncate text-sm font-bold text-slate-800">{user?.namalengkap ?? 'Memuat...'}</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -163,7 +203,7 @@ export default function DashboardShell({ role, children }) {
               type="button"
               onClick={handleKeluar}
               disabled={keluar}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-200/70 py-2 text-xs font-semibold text-slate-700 transition hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-200/70 py-2 text-xs font-semibold text-slate-700 transition hover:bg-red-50 hover:text-red-700 active:scale-95 disabled:opacity-60"
             >
               <Ikon nama="keluar" className="h-4 w-4" />
               {keluar ? 'Keluar...' : 'Keluar Sistem'}
@@ -172,13 +212,15 @@ export default function DashboardShell({ role, children }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-end gap-4 border-b border-slate-200 bg-white px-8 py-4">
+          <header className="flex items-center justify-end gap-4 border-b-2 border-slate-200 bg-white px-8 py-4 shadow-sm">
             {loket && (
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">{loket}</span>
             )}
             <JamWib />
           </header>
-          <main className="flex-1 p-8">{children}</main>
+          <main ref={isiRef} className="flex-1 p-8">
+            {children}
+          </main>
         </div>
       </div>
     </SesiContext.Provider>

@@ -22,6 +22,19 @@ body {
 @theme {
   --animate-pesan-masuk: pesan-masuk 250ms ease-out both;
   --animate-pesan-keluar: pesan-keluar 250ms ease-in both;
+  --animate-nomor-masuk: nomor-masuk 600ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+
+  /* Nomor antrian baru di Display TV muncul membesar agar menarik perhatian pasien. */
+  @keyframes nomor-masuk {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 
   @keyframes pesan-masuk {
     from {
@@ -48,8 +61,62 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pesan-masuk,
-  .animate-pesan-keluar {
+  .animate-pesan-keluar,
+  .animate-nomor-masuk {
     animation: none;
+  }
+}
+
+/* Tema tampilan bersama (Prinsip tampilan, 29 Nov 2026): di monitor yang terlalu terang, kotak putih bergaris tipis
+   menyatu dengan latar. Latar dibuat sedikit lebih gelap (gambar gelombang RS tetap dipakai) dan kotak diberi garis
+   tepi serta bayangan yang tegas. Pakai kelas ini di semua halaman agar tampilannya seragam. */
+@utility latar-rs {
+  /* Kiosk, Display TV, Login: gelombang biru bg1.png yang digelapkan sedikit. */
+  background-color: #bfd5ef;
+  background-image: linear-gradient(rgba(14, 42, 94, 0.2), rgba(14, 42, 94, 0.2)), url('/bg1.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+@utility latar-dashboard {
+  /* Area isi Dashboard Petugas & Admin: biru keabuan dengan gelombang samar, tidak melelahkan dipandang lama. */
+  background-color: #d5e1ef;
+  background-image: linear-gradient(rgba(213, 225, 239, 0.72), rgba(213, 225, 239, 0.72)), url('/bg1.png');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+@utility kotak-rs {
+  /* Kotak/kartu putih yang tetap terlihat batasnya di monitor terang. */
+  background-color: #ffffff;
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+
+@utility interaksi-rs {
+  /* Kartu/tombol yang bisa ditekan: sedikit terangkat saat kursor diarahkan, mengecil sesaat saat diklik. */
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease;
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 38px rgba(15, 23, 42, 0.22);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interaksi-rs,
+  .interaksi-rs:hover,
+  .interaksi-rs:active {
+    transition: none;
+    transform: none;
   }
 }
 

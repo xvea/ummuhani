@@ -33,7 +33,7 @@ export default function ModalPoliTidakTersedia({ poli, jenis, pesan, jam, onTutu
       aria-modal="true"
       aria-labelledby="judul-poli-tidak-tersedia"
     >
-      <div className="animate-pesan-masuk w-full max-w-xl rounded-[28px] border border-white bg-white px-10 py-8 text-center shadow-2xl">
+      <div className="animate-pesan-masuk w-full max-w-xl rounded-[28px] border-2 border-slate-300 bg-white px-10 py-8 text-center shadow-2xl">
         <div className="mx-auto mb-5 h-1.5 w-16 rounded-full bg-[#964900]" />
         <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#FFDCC3] text-[#964900]">
           <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

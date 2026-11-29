@@ -46,7 +46,7 @@ export default function KioskWelcomePage() {
   }, [])
 
   return (
-    <div className="flex h-screen w-full flex-col justify-between overflow-hidden bg-[url('/bg1.png')] bg-cover bg-no-repeat font-sans select-none">
+    <div className="flex h-screen w-full flex-col justify-between overflow-hidden latar-rs font-sans select-none">
       <header className="z-10 flex w-full shrink-0 items-center justify-between bg-white px-10 py-4 shadow-sm">
         <div className="flex items-center gap-3">
           <img src="/logo.svg" alt="Logo RS Ummu Hani" height={75} width={100} />
@@ -65,7 +65,7 @@ export default function KioskWelcomePage() {
 
         <div className="grid w-full grid-cols-1 gap-8 md:grid-cols-2">
           <div
-            className="relative flex overflow-hidden rounded-[28px] border border-[#BFCABA]/40 shadow-[0_12px_32px_rgba(0,34,4,0.06)]"
+            className="interaksi-rs relative flex overflow-hidden rounded-[28px] border-2 border-slate-300 shadow-[0_12px_32px_rgba(15,23,42,0.18)]"
             style={{
               background:
                 'radial-gradient(circle at 85% 20%, rgba(163, 246, 156, 0.3) 0%, rgba(255, 255, 255, 0.95) 70%)',
@@ -131,7 +131,7 @@ export default function KioskWelcomePage() {
           </div>
 
           <div
-            className="relative flex overflow-hidden rounded-[28px] border border-[#BFCABA]/40 shadow-[0_12px_32px_rgba(0,29,49,0.06)]"
+            className="interaksi-rs relative flex overflow-hidden rounded-[28px] border-2 border-slate-300 shadow-[0_12px_32px_rgba(15,23,42,0.18)]"
             style={{
               background:
                 'radial-gradient(circle at 85% 20%, rgba(204, 229, 255, 0.4) 0%, rgba(255, 255, 255, 0.95) 70%)',
@@ -198,7 +198,7 @@ export default function KioskWelcomePage() {
         </div>
 
         {/* ================= BAR PETUNJUK BERKAS & INFO ANTRIAN ================= */}
-        <div className="mt-7 flex w-full flex-col items-center justify-between gap-4 rounded-2xl border border-white/90 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-md md:flex-row">
+        <div className="mt-7 flex w-full flex-col items-center justify-between gap-4 kotak-rs rounded-2xl px-6 py-4 md:flex-row">
           <div className="flex items-center gap-4 text-left">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FC820C]/20 text-[#964900]">
               <svg
@@ -244,7 +244,7 @@ export default function KioskWelcomePage() {
       </main>
 
       {/* ================= FOOTER KIOSK ================= */}
-      <footer className="z-10 flex w-full shrink-0 items-center justify-between border-t border-[#BFCABA]/30 bg-white/90 px-10 py-4 text-xs text-[#334155]">
+      <footer className="z-10 flex w-full shrink-0 items-center justify-between border-t-2 border-slate-300 bg-white px-10 py-4 text-xs text-[#334155]">
         <div className="flex items-center gap-3.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFDAD6] text-lg font-black text-[#93000A]">
             *

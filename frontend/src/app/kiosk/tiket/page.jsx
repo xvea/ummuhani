@@ -185,7 +185,7 @@ function TiketTercetakContent() {
     <>
     <div
       onClick={resetTimer}
-      className="flex h-screen w-full flex-col justify-between overflow-hidden bg-[url('/bg1.png')] bg-cover bg-no-repeat font-sans select-none print:hidden"
+      className="flex h-screen w-full flex-col justify-between overflow-hidden latar-rs font-sans select-none print:hidden"
     >
       {/* Top Bar */}
       <header className="z-10 flex w-full shrink-0 items-center justify-between bg-white px-10 py-4 shadow-sm">
@@ -213,7 +213,7 @@ function TiketTercetakContent() {
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           {/* Left Column: Thermal Receipt Card */}
           <div className="flex justify-center lg:col-span-5">
-            <div className="relative w-full max-w-95 drop-shadow-[0_18px_36px_rgba(17,28,45,0.12)]">
+            <div className="relative w-full max-w-95 drop-shadow-[0_18px_36px_rgba(15,23,42,0.28)]">
               {/* Top Dark Accent Bar */}
               <div className="h-2.5 w-full rounded-t-2xl bg-[#1E293B]" />
 
@@ -290,7 +290,7 @@ function TiketTercetakContent() {
           {/* Right Column: 3 Stacked Info & Timer Cards */}
           <div className="flex flex-col gap-4 lg:col-span-7">
             {/* Card 1: Ambil Kertas Tiket */}
-            <div className="rounded-2xl border border-white bg-white/95 p-5 shadow-[0_8px_24px_rgba(17,28,45,0.06)]">
+            <div className="kotak-rs rounded-2xl p-5">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#D97706]">
                   <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -320,7 +320,7 @@ function TiketTercetakContent() {
             </div>
 
             {/* Card 2: Pantau Layar Panggilan */}
-            <div className="rounded-2xl border border-white bg-white/95 p-5 shadow-[0_8px_24px_rgba(17,28,45,0.06)]">
+            <div className="kotak-rs rounded-2xl p-5">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#0284C7]">
                   <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -346,7 +346,7 @@ function TiketTercetakContent() {
             </div>
 
             {/* Card 3: Waktu Sesi Mandiri */}
-            <div className="rounded-2xl border border-white bg-white/95 p-5 shadow-[0_8px_24px_rgba(17,28,45,0.06)]">
+            <div className="kotak-rs rounded-2xl p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black tracking-wider text-slate-500 uppercase">WAKTU SESI MANDIRI</span>
                 <span className="rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-xs font-black text-[#166534]">
