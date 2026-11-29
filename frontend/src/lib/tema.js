@@ -5,7 +5,8 @@
 export const KUNCI_TEMA = 'tema-dashboard'
 
 // Skrip kecil yang dijalankan sebelum halaman tampil agar tidak ada kedipan tema terang saat tema gelap dipilih.
-export const SKRIP_TEMA_AWAL = `try{document.documentElement.dataset.tema=localStorage.getItem('${KUNCI_TEMA}')==='gelap'?'gelap':'terang'}catch(e){document.documentElement.dataset.tema='terang'}`
+// Dipasang di <head> root layout (src/app/layout.js); hanya berlaku di halaman /dashboard.
+export const SKRIP_TEMA_AWAL = `try{if(location.pathname.indexOf('/dashboard')===0){document.documentElement.dataset.tema=localStorage.getItem('${KUNCI_TEMA}')==='gelap'?'gelap':'terang'}}catch(e){document.documentElement.dataset.tema='terang'}`
 
 const pendengar = new Set()
 
