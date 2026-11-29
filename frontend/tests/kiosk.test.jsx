@@ -3,15 +3,24 @@ import { describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
 import KioskPilihPoliPage from '@/app/kiosk/daftar/page'
 import KioskWelcomePage from '@/app/kiosk/page'
+import KioskTiketPage from '@/app/kiosk/tiket/page'
 
 const push = vi.fn()
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
-  useSearchParams: () => new URLSearchParams('jenis=bpjs'),
+  useSearchParams: () => new URLSearchParams('jenis=bpjs&tiket=A-033'),
 }))
 
 vi.mock('@/lib/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('@/lib/socket', () => ({
+  createKioskSocket: () => ({
+    emit: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    disconnect: vi.fn(),
+  }),
+}))
 
 describe('Kiosk 1 - Pilih jenis pasien', () => {
   it('menampilkan pilihan Pasien BPJS dan Pasien Umum', () => {
@@ -61,6 +70,87 @@ describe('Kiosk 2 - Pilih poliklinik', () => {
     render(<KioskPilihPoliPage />)
 
     await waitFor(() => expect(screen.getByText('Belum ada data poliklinik yang terdaftar.')).toBeTruthy())
+  })
+  it('mengirim POST /api/antrian saat poli buka diklik dan pindah ke halaman tiket', async () => {
+    api.get.mockImplementation((url) => {
+      if (url === '/poli') return Promise.resolve({ data: { success: true, data: daftarPoli } })
+      return Promise.resolve({ data: { success: true, data: { polies: [{ kode_poli: 'UMUM', totalMenunggu: 5 }] } } })
+    })
+    api.post.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: {
+          tiketreg: 'A-033',
+          noantripoli: 33,
+          poli: 'UMUM',
+          jenisantrian: 'BPJS',
+          poliRef: { kode_poli: 'UMUM', poli: 'Poli Umum' },
+        },
+      },
+    })
+
+    render(<KioskPilihPoliPage />)
+    await waitFor(() => expect(screen.getByText('Poli Umum')).toBeTruthy())
+
+    fireEvent.click(screen.getByText('Poli Umum'))
+
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith('/antrian', {
+        poli: 'UMUM',
+        jenisantrian: 'BPJS',
+      })
+      expect(push).toHaveBeenCalledWith('/kiosk/tiket?tiket=A-033')
+    })
+  })
+
+  it('menampilkan modal error bila POLI_FULL dikembalikan oleh backend', async () => {
+    api.get.mockResolvedValue({ data: { success: true, data: daftarPoli } })
+    api.post.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          success: false,
+          message: 'Kuota antrian poli hari ini sudah penuh',
+          details: { code: 'POLI_FULL' },
+        },
+      },
+    })
+
+    render(<KioskPilihPoliPage />)
+    await waitFor(() => expect(screen.getByText('Poli Umum')).toBeTruthy())
+
+    fireEvent.click(screen.getByText('Poli Umum'))
+
+    await waitFor(() => {
+      expect(screen.getByText('Kuota Antrian Penuh')).toBeTruthy()
+      expect(screen.getByText('Kuota antrian poli hari ini sudah penuh')).toBeTruthy()
+    })
+  })
+})
+
+describe('Kiosk 3 - Tiket Tercetak', () => {
+  it('menampilkan detail tiket dari sessionStorage dan tombol selesai kembali ke /kiosk', () => {
+    window.sessionStorage.setItem(
+      'kiosk_last_ticket',
+      JSON.stringify({
+        tiketreg: 'A-033',
+        nama_poli: 'Poli Penyakit Dalam',
+        nama_dokter: 'dr. Farhan, Sp.PD',
+        loket: 2,
+        sisa_antrian: 4,
+        jenis_pasien: 'BPJS',
+      })
+    )
+
+    render(<KioskTiketPage />)
+
+    expect(screen.getAllByText('A-033').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('PASIEN BPJS KESEHATAN')).toBeTruthy()
+    expect(screen.getByText('POLI PENYAKIT DALAM')).toBeTruthy()
+    expect(screen.getByText('4 Pasien Menunggu')).toBeTruthy()
+
+    fireEvent.click(screen.getByText('SELESAI / AMBIL TIKET SEKARANG'))
+    expect(push).toHaveBeenCalledWith('/kiosk')
   })
 })
 
