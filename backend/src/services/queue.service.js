@@ -64,13 +64,6 @@ export async function createQueue({ poliCode, norm = null, dokter = null, jenisa
         // dan tidak mendapat nomor ganda. Status buka/tutup juga dicek ulang di dalam kunci.
         const locked = await tx.$queryRaw`SELECT aktifonline, kuota FROM Poli WHERE kode_poli = ${code} FOR UPDATE`;
         if (Number(locked[0]?.aktifonline) !== 1) throw new AppError(409, 'Poli sedang tutup', { code: 'POLI_CLOSED' });
-        const kuota = locked[0]?.kuota !== null && locked[0]?.kuota !== undefined ? Number(locked[0].kuota) : null;
-        if (kuota !== null && kuota > 0) {
-          const totalHariIni = await tx.pendaftaran.count({ where: { tanggalberobat: date, poli: code } });
-          if (totalHariIni >= kuota) {
-            throw new AppError(409, 'Kuota antrian poli hari ini sudah penuh', { code: 'POLI_FULL', kuota });
-          }
-        }
         const last = await tx.pendaftaran.findFirst({
           where: { tanggalberobat: date, poli: code },
           orderBy: { noantripoli: 'desc' }, select: { noantripoli: true }
