@@ -1,0 +1,192 @@
+'use client'
+
+const STATUS_STYLE = {
+  done: {
+    card: 'border-emerald-100 bg-emerald-50/40',
+    code: 'text-[#0D631B]',
+    label: 'Selesai',
+    badge: 'text-[#0D631B]',
+  },
+  called: {
+    card: 'border-sky-300 bg-sky-100/80 ring-2 ring-sky-300/60',
+    code: 'text-sky-900',
+    label: 'Dilayani',
+    badge: 'text-sky-800',
+  },
+  waiting: {
+    card: 'border-amber-100 bg-amber-50/50',
+    code: 'text-amber-800',
+    label: 'Menunggu',
+    badge: 'text-amber-700',
+  },
+  skipped: {
+    card: 'border-red-100 bg-red-50/50',
+    code: 'text-red-700',
+    label: 'Dilewati',
+    badge: 'text-red-700',
+  },
+}
+
+export default function TodayQueueGridCard({
+  queues,
+  statusFilter,
+  onStatusFilterChange,
+  searchQuery,
+  onSearchChange,
+  onRefresh,
+  loading,
+}) {
+  const counts = {
+    all: queues.length,
+    done: queues.filter((q) => q.status_pendaftaran === 'done').length,
+    called: queues.filter((q) => q.status_pendaftaran === 'called').length,
+    waiting: queues.filter((q) => q.status_pendaftaran === 'waiting').length,
+    skipped: queues.filter((q) => q.status_pendaftaran === 'skipped').length,
+  }
+
+  const filtered = queues.filter((q) => {
+    const matchStatus = statusFilter === 'all' || q.status_pendaftaran === statusFilter
+    const qText = searchQuery.trim().toLowerCase()
+    const matchSearch =
+      !qText ||
+      String(q.tiketreg || '')
+        .toLowerCase()
+        .includes(qText) ||
+      String(q.pasien?.nama || '')
+        .toLowerCase()
+        .includes(qText)
+    return matchStatus && matchSearch
+  })
+
+  const chips = [
+    { key: 'all', label: `Semua (${counts.all})`, dot: 'bg-slate-400' },
+    { key: 'done', label: `Selesai (${counts.done})`, dot: 'bg-emerald-600' },
+    { key: 'called', label: `Sedang Dilayani (${counts.called})`, dot: 'bg-sky-600' },
+    { key: 'waiting', label: `Menunggu (${counts.waiting})`, dot: 'bg-amber-500' },
+    { key: 'skipped', label: `Dilewati (${counts.skipped})`, dot: 'bg-red-600' },
+  ]
+
+  return (
+    <div className="flex flex-col justify-between rounded-3xl border border-white bg-white/95 p-5 shadow-sm">
+      {/* Filter Bar & Search */}
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {chips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => onStatusFilterChange(chip.key)}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                  statusFilter === chip.key
+                    ? 'bg-slate-800 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                <span className={`h-2 w-2 rounded-full ${chip.dot}`} />
+                {chip.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Cari No. Antrian..."
+              className="w-44 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 focus:bg-white"
+            />
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={loading}
+              title="Muat ulang daftar antrian"
+              className="rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+            >
+              <svg className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        {/* Header */}
+        <div className="mt-4 mb-3 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-black text-slate-800">Daftar Antrian Pendaftaran Hari Ini</h2>
+            <p className="text-xs text-slate-500">Pembaruan otomatis real-time via WebSocket</p>
+          </div>
+        </div>
+
+        {/* 4-Column Mini Ticket Grid */}
+        {filtered.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-8 text-center text-xs font-semibold text-slate-500">
+            Tidak ada antrian yang sesuai dengan filter saat ini.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {filtered.map((item) => {
+              const style = STATUS_STYLE[item.status_pendaftaran] || STATUS_STYLE.waiting
+              const isBpjs = (item.jenisantrian || 'Umum').toLowerCase() === 'bpjs'
+              return (
+                <div
+                  key={item.tiketreg || item.noindex}
+                  className={`flex flex-col justify-between rounded-2xl border p-3 transition ${style.card}`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className={`text-base font-black tracking-tight tabular-nums ${style.code}`}>
+                      {item.tiketreg}
+                    </span>
+                    <span className={`text-[10px] font-extrabold uppercase ${style.badge}`}>{style.label}</span>
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between gap-1 text-[10px]">
+                    <span className="rounded bg-white/80 px-1.5 py-0.5 font-extrabold text-slate-700 uppercase">
+                      {isBpjs ? 'BPJS' : 'UMUM'}
+                    </span>
+                    <span className="font-semibold text-slate-500">
+                      {item.jamdatang ? String(item.jamdatang).slice(0, 5) : '--:--'}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 truncate text-xs font-bold text-slate-700">
+                    {item.pasien?.nama || item.poliRef?.poli || item.poli}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
+        <span>
+          Menampilkan <strong>{filtered.length}</strong> dari <strong>{queues.length}</strong> antrian hari ini
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-bold text-slate-700 transition hover:bg-slate-100"
+          >
+            Cetak Rekap Antrian
+          </button>
+          <button
+            type="button"
+            onClick={() => onStatusFilterChange('all')}
+            className="rounded-xl bg-emerald-50 px-3.5 py-2 font-extrabold text-[#0D631B] transition hover:bg-emerald-100"
+          >
+            Lihat Seluruh {queues.length} Pasien →
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
