@@ -7,7 +7,7 @@ import QueueDataTable from '@/components/dashboard/petugas/manajemenantrian/Queu
 import QueueFilterToolbar from '@/components/dashboard/petugas/manajemenantrian/QueueFilterToolbar'
 import QueueManagementHeader from '@/components/dashboard/petugas/manajemenantrian/QueueManagementHeader'
 import QueueStatsCards from '@/components/dashboard/petugas/manajemenantrian/QueueStatsCards'
-import api from '@/lib/api'
+import api, { sesiBerakhir } from '@/lib/api'
 import { createKioskSocket } from '@/lib/socket'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -44,7 +44,8 @@ export default function ManajemenAntrianPage() {
       setQueues(Array.isArray(antrianRes.data?.data) ? antrianRes.data.data : [])
       setPolies(Array.isArray(poliRes.data?.data) ? poliRes.data.data : [])
     } catch (err) {
-      console.error('Gagal memuat manajemen antrian:', err)
+      // Sesi berakhir: halaman sedang dialihkan ke login, tidak perlu ditulis sebagai error.
+      if (!sesiBerakhir(err)) console.error('Gagal memuat manajemen antrian:', err)
     } finally {
       setLoading(false)
     }

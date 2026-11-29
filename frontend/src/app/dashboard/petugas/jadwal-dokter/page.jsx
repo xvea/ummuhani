@@ -4,7 +4,7 @@ import DisplaySyncFooterCard from '@/components/dashboard/petugas/jadwaldokter/D
 import DoctorScheduleFilterBar from '@/components/dashboard/petugas/jadwaldokter/DoctorScheduleFilterBar'
 import DoctorScheduleHeroBanner from '@/components/dashboard/petugas/jadwaldokter/DoctorScheduleHeroBanner'
 import DoctorScheduleTable from '@/components/dashboard/petugas/jadwaldokter/DoctorScheduleTable'
-import api from '@/lib/api'
+import api, { sesiBerakhir } from '@/lib/api'
 import { createKioskSocket } from '@/lib/socket'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -65,7 +65,8 @@ export default function JadwalDokterPage() {
       setPolies(poliList)
       setSchedules(mapPoliesToDoctorSchedules(poliList, displayMap))
     } catch (err) {
-      console.error('Gagal memuat jadwal dokter:', err)
+      // Sesi berakhir: halaman sedang dialihkan ke login, tidak perlu ditulis sebagai error.
+      if (!sesiBerakhir(err)) console.error('Gagal memuat jadwal dokter:', err)
     }
   }, [])
 

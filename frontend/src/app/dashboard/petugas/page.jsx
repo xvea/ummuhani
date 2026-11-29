@@ -7,7 +7,7 @@ import AudioCallBanner from '@/components/dashboard/petugas/panelloket/AudioCall
 import BpjsSepStatusCard from '@/components/dashboard/petugas/panelloket/BpjsSepStatusCard'
 import LoketStatsCards from '@/components/dashboard/petugas/panelloket/LoketStatsCards'
 import TodayQueueGridCard from '@/components/dashboard/petugas/panelloket/TodayQueueGridCard'
-import api from '@/lib/api'
+import api, { sesiBerakhir } from '@/lib/api'
 import { createKioskSocket } from '@/lib/socket'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -55,7 +55,8 @@ export default function PanelLoketPage() {
       const rows = res.data?.data || []
       setQueues(Array.isArray(rows) ? rows : [])
     } catch (err) {
-      console.error('Gagal memuat daftar antrian loket:', err)
+      // Sesi berakhir: halaman sedang dialihkan ke login, tidak perlu ditulis sebagai error.
+      if (!sesiBerakhir(err)) console.error('Gagal memuat daftar antrian loket:', err)
     } finally {
       setLoading(false)
     }

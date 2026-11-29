@@ -7,7 +7,7 @@ import ClinicDoctorFormCard from '@/components/dashboard/petugas/pendaftaranpasi
 import PatientIdentityFormCard from '@/components/dashboard/petugas/pendaftaranpasien/PatientIdentityFormCard'
 import PatientLookupSection from '@/components/dashboard/petugas/pendaftaranpasien/PatientLookupSection'
 import RegistrationActionFooter from '@/components/dashboard/petugas/pendaftaranpasien/RegistrationActionFooter'
-import api from '@/lib/api'
+import api, { sesiBerakhir } from '@/lib/api'
 import { useEffect, useState } from 'react'
 
 function getTodayIso() {
@@ -78,7 +78,8 @@ export default function PendaftaranPasienPage() {
           }))
         }
       } catch (err) {
-        console.error('Gagal memuat data awal pendaftaran:', err)
+        // Sesi berakhir: halaman sedang dialihkan ke login, tidak perlu ditulis sebagai error.
+        if (!sesiBerakhir(err)) console.error('Gagal memuat data awal pendaftaran:', err)
       }
     })()
 
