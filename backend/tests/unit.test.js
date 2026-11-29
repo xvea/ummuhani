@@ -113,7 +113,8 @@ test('AES-256-GCM encrypt/decrypt round-trip', async () => {
 test('TaskAntrian maps task number to database field and rejects invalid tasks', () => {
   assert.equal(taskFieldFor(1), 'task1');
   assert.equal(taskFieldFor(5), 'task5');
-  assert.equal(TASK.SELESAI_DI_LOKET, 2);
+  // Aturan BPJS/Kemenkes: 1 ambil tiket, 2 dipanggil ke loket, 3 selesai di loket.
+  assert.deepEqual({ ...TASK }, { TIKET_DIAMBIL: 1, DIPANGGIL: 2, SELESAI_DI_LOKET: 3 });
   assert.equal(taskFieldFor('7'), 'task7');
   assert.throws(() => taskFieldFor(8), (error) => error instanceof AppError && error.status === 400);
 });
