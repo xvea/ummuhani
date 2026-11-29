@@ -2,12 +2,14 @@
 
 import { useSesi } from '@/components/dashboard/DashboardShell'
 import { formatLoket } from '@/components/dashboard/menu'
+import BuktiPendaftaranCetak from '@/components/dashboard/petugas/pendaftaranpasien/BuktiPendaftaranCetak'
 import ActiveTicketHeaderBar from '@/components/dashboard/petugas/pendaftaranpasien/ActiveTicketHeaderBar'
 import ClinicDoctorFormCard from '@/components/dashboard/petugas/pendaftaranpasien/ClinicDoctorFormCard'
 import PatientIdentityFormCard from '@/components/dashboard/petugas/pendaftaranpasien/PatientIdentityFormCard'
 import PatientLookupSection from '@/components/dashboard/petugas/pendaftaranpasien/PatientLookupSection'
 import RegistrationActionFooter from '@/components/dashboard/petugas/pendaftaranpasien/RegistrationActionFooter'
 import api, { sesiBerakhir } from '@/lib/api'
+import { susunBuktiPendaftaran } from '@/lib/bukti-pendaftaran'
 import { useEffect, useState } from 'react'
 
 function getTodayIso() {
@@ -44,6 +46,17 @@ export default function PendaftaranPasienPage() {
   const [todayIso, setTodayIso] = useState('')
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  const [bukti, setBukti] = useState(null)
+
+  // Cetak dipanggil setelah lembar bukti tampil di layar (bukan di tengah proses simpan), agar yang tercetak
+  // adalah Bukti Pendaftaran yang sudah lengkap, bukan tampilan halaman yang belum diperbarui.
+  useEffect(() => {
+    if (!bukti) return undefined
+    const selesai = () => setBukti(null)
+    window.addEventListener('afterprint', selesai)
+    window.print()
+    return () => window.removeEventListener('afterprint', selesai)
+  }, [bukti])
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -87,6 +100,8 @@ export default function PendaftaranPasienPage() {
       active = false
     }
   }, [])
+
+  const loketLabel = formatLoket(user?.loket) || 'Loket 01'
 
   const handleFieldChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -153,8 +168,18 @@ export default function PendaftaranPasienPage() {
           : 'Data pendaftaran pasien berhasil disimpan.',
       })
 
-      if (shouldPrint && typeof window !== 'undefined') {
-        window.print()
+      if (shouldPrint) {
+        setBukti(
+          susunBuktiPendaftaran({
+            form,
+            poli: polies.find((p) => p.kode_poli === form.poli),
+            tiket: activeTicket,
+            loket: loketLabel,
+            petugas: user?.namalengkap,
+            pasienBaru: mode === 'baru',
+            tanggalHariIni: todayIso,
+          })
+        )
       }
     } catch (err) {
       setFeedback({
@@ -166,7 +191,6 @@ export default function PendaftaranPasienPage() {
     }
   }
 
-  const loketLabel = formatLoket(user?.loket) || 'Loket 01'
 
   return (
     <section className="space-y-5">
@@ -217,6 +241,8 @@ export default function PendaftaranPasienPage() {
         onSaveOnly={() => handleSubmit(false)}
         onSaveAndPrint={() => handleSubmit(true)}
       />
+
+      <BuktiPendaftaranCetak bukti={bukti} />
     </section>
   )
 }

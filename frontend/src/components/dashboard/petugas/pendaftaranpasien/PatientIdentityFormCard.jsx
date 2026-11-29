@@ -1,24 +1,10 @@
 'use client'
 
-function calculateAgeLabel(dob, todayIso) {
-  if (!dob || !todayIso) return '-'
-  const birth = new Date(dob)
-  const now = new Date(todayIso)
-  if (Number.isNaN(birth.getTime()) || Number.isNaN(now.getTime())) return '-'
-  let years = now.getFullYear() - birth.getFullYear()
-  let months = now.getMonth() - birth.getMonth()
-  if (now.getDate() < birth.getDate()) months -= 1
-  if (months < 0) {
-    years -= 1
-    months += 12
-  }
-  if (years < 0) return '-'
-  return `${years} Tahun ${months} Bulan`
-}
+import { hitungUsia } from '@/lib/bukti-pendaftaran'
 
 export default function PatientIdentityFormCard({ form, todayIso, onChange, mode = 'lama' }) {
   const pasienBaru = mode === 'baru'
-  const ageLabel = calculateAgeLabel(form.tanggalLahir, todayIso)
+  const ageLabel = hitungUsia(form.tanggalLahir, todayIso)
 
   return (
     <div data-mode={mode} className="kotak-timbul rounded-3xl p-6">

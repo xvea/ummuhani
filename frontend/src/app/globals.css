@@ -599,3 +599,19 @@ html[data-tema='gelap'] .saklar-tema .ikon-bulan {
     page: tiket-58;
   }
 }
+
+/* Bukti Pendaftaran Rawat Jalan 80 mm (Pendaftaran Pasien). Saat lembar bukti ada di <body>, hanya lembar itu
+   yang dicetak; tampilan dashboard (sidebar, header, formulir) tidak ikut tercetak. */
+@page bukti-80 {
+  margin: 0;
+}
+
+@media print {
+  .cetak-bukti-80 {
+    page: bukti-80;
+  }
+
+  body:has(> .cetak-bukti-80) > :not(.cetak-bukti-80) {
+    display: none !important;
+  }
+}
