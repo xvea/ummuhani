@@ -10,6 +10,7 @@ import PatientLookupSection from '@/components/dashboard/petugas/pendaftaranpasi
 import RegistrationActionFooter from '@/components/dashboard/petugas/pendaftaranpasien/RegistrationActionFooter'
 import api, { sesiBerakhir } from '@/lib/api'
 import { susunBuktiPendaftaran } from '@/lib/bukti-pendaftaran'
+import { useCetakLembar } from '@/lib/useCetakLembar'
 import { useEffect, useState } from 'react'
 
 function getTodayIso() {
@@ -46,17 +47,8 @@ export default function PendaftaranPasienPage() {
   const [todayIso, setTodayIso] = useState('')
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState(null)
-  const [bukti, setBukti] = useState(null)
-
-  // Cetak dipanggil setelah lembar bukti tampil di layar (bukan di tengah proses simpan), agar yang tercetak
-  // adalah Bukti Pendaftaran yang sudah lengkap, bukan tampilan halaman yang belum diperbarui.
-  useEffect(() => {
-    if (!bukti) return undefined
-    const selesai = () => setBukti(null)
-    window.addEventListener('afterprint', selesai)
-    window.print()
-    return () => window.removeEventListener('afterprint', selesai)
-  }, [bukti])
+  // Bukti dicetak setelah lembarnya tampil, bukan di tengah proses simpan (lihat useCetakLembar).
+  const { lembar: bukti, cetak: setBukti } = useCetakLembar()
 
   useEffect(() => {
     const id = setTimeout(() => {

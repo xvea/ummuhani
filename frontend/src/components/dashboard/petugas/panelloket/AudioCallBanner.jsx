@@ -1,6 +1,6 @@
 'use client'
 
-export default function AudioCallBanner({ activeTicket, loketLabel, onDismiss, dismissed }) {
+export default function AudioCallBanner({ activeTicket, loketLabel, waitingCount = 0, onDismiss, dismissed }) {
   if (dismissed) return null
 
   if (activeTicket) {
@@ -40,30 +40,45 @@ export default function AudioCallBanner({ activeTicket, loketLabel, onDismiss, d
     )
   }
 
+  // Loket sedang tidak melayani: ini keterangan status, bukan kesalahan. Kuning bila ada pasien menunggu,
+  // abu-abu bila antrean kosong.
+  const adaMenunggu = waitingCount > 0
   return (
-    <div className="flex items-center justify-between gap-4 rounded-2xl border border-red-200 bg-red-50/80 px-5 py-3.5 shadow-xs">
+    <div
+      role="status"
+      data-status-loket={adaMenunggu ? 'siap-panggil' : 'kosong'}
+      className={`kotak-timbul flex items-center justify-between gap-4 rounded-2xl px-5 py-3.5 ${adaMenunggu ? 'timbul-amber' : 'timbul-abu'}`}
+    >
       <div className="flex items-center gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2.2"
-              d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
-            />
+        <span
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+            adaMenunggu ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600'
+          }`}
+        >
+          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" strokeWidth="2.2" />
+            <path strokeLinecap="round" strokeWidth="2.2" d="M12 7v5l3 2" />
           </svg>
         </span>
-        <div className="text-xs sm:text-sm">
-          <p className="font-extrabold text-red-800">Perhatian: Antrian Belum Dipanggil</p>
-          <p className="text-red-700/90">
-            Antrian belum dipanggil atau loket tidak sedang melayani pasien. Silakan tekan tombol{' '}
-            <strong>Panggil Berikutnya</strong> terlebih dahulu.
-          </p>
+        <div className="text-sm">
+          {adaMenunggu ? (
+            <>
+              <p className="font-extrabold text-amber-900">Loket siap memanggil · {waitingCount} pasien menunggu</p>
+              <p className="text-slate-700">
+                Belum ada pasien yang sedang dilayani di {loketLabel || 'Loket 01'}. Tekan{' '}
+                <strong>Panggil Berikutnya</strong> untuk memanggil nomor antrian berikutnya.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-extrabold text-slate-800">Belum ada pasien menunggu</p>
+              <p className="text-slate-600">
+                Semua antrian hari ini sudah diproses. Nomor baru dari Kiosk akan muncul otomatis di daftar.
+              </p>
+            </>
+          )}
         </div>
       </div>
-      <span className="shrink-0 rounded-full bg-red-700 px-3 py-1 text-sm font-extrabold text-white">
-        Peringatan
-      </span>
     </div>
   )
 }

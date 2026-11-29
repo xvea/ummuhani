@@ -600,10 +600,15 @@ html[data-tema='gelap'] .saklar-tema .ikon-bulan {
   }
 }
 
-/* Bukti Pendaftaran Rawat Jalan 80 mm (Pendaftaran Pasien). Saat lembar bukti ada di <body>, hanya lembar itu
-   yang dicetak; tampilan dashboard (sidebar, header, formulir) tidak ikut tercetak. */
+/* Lembar cetak dari dashboard: Bukti Pendaftaran 80 mm (Pendaftaran Pasien) dan Rekap Antrian A4 (Panel Loket).
+   Saat sebuah lembar cetak ada di <body>, hanya lembar itu yang dicetak; tampilan dashboard tidak ikut tercetak. */
 @page bukti-80 {
   margin: 0;
+}
+
+@page rekap-a4 {
+  size: A4 portrait;
+  margin: 12mm 10mm;
 }
 
 @media print {
@@ -611,7 +616,11 @@ html[data-tema='gelap'] .saklar-tema .ikon-bulan {
     page: bukti-80;
   }
 
-  body:has(> .cetak-bukti-80) > :not(.cetak-bukti-80) {
+  .cetak-rekap-a4 {
+    page: rekap-a4;
+  }
+
+  body:has(> .lembar-cetak) > :not(.lembar-cetak) {
     display: none !important;
   }
 }

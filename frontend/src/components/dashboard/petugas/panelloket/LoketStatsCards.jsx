@@ -41,7 +41,7 @@ export default function LoketStatsCards({ stats }) {
       label: 'DILEWATI / BATAL',
       value: stats.skipped,
       unit: 'Pasien',
-      sub: 'Bisa dipanggil kembali',
+      sub: 'Tidak hadir saat dipanggil',
       color: 'text-red-700',
       timbul: 'timbul-merah',
       dot: 'bg-red-600',

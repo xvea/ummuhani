@@ -13,7 +13,7 @@ function Baris({ label, children }) {
 }
 
 // Bukti Pendaftaran Rawat Jalan untuk printer thermal 80 mm. Dipasang langsung di <body> dan hanya tampil saat
-// dicetak; seluruh tampilan dashboard disembunyikan ketika lembar ini ada (lihat globals.css @page bukti-80).
+// dicetak; seluruh tampilan dashboard disembunyikan ketika lembar ini ada (lihat globals.css .lembar-cetak).
 // Tulisan hitam polos tanpa latar agar jelas di kertas thermal dan tidak terpengaruh tema Gelap.
 export default function BuktiPendaftaranCetak({ bukti }) {
   if (!bukti || typeof document === 'undefined') return null
@@ -21,7 +21,7 @@ export default function BuktiPendaftaranCetak({ bukti }) {
   return createPortal(
     <div
       data-testid="bukti-pendaftaran"
-      className="cetak-bukti-80 hidden w-[80mm] bg-white px-[4mm] py-[3mm] font-sans text-black print:block"
+      className="lembar-cetak cetak-bukti-80 hidden w-[80mm] bg-white px-[4mm] py-[3mm] font-sans text-black print:block"
     >
       <div className="text-center">
         <p className="text-[13pt] font-black uppercase">{IDENTITAS_RS.nama}</p>

@@ -5,9 +5,12 @@ import { formatLoket } from '@/components/dashboard/menu'
 import ActiveTicketControlCard from '@/components/dashboard/petugas/panelloket/ActiveTicketControlCard'
 import AudioCallBanner from '@/components/dashboard/petugas/panelloket/AudioCallBanner'
 import LoketStatsCards from '@/components/dashboard/petugas/panelloket/LoketStatsCards'
+import RekapAntrianCetak from '@/components/dashboard/petugas/panelloket/RekapAntrianCetak'
 import TodayQueueGridCard from '@/components/dashboard/petugas/panelloket/TodayQueueGridCard'
 import api, { sesiBerakhir } from '@/lib/api'
 import { hitungRataPelayanan, targetPelayananDetik } from '@/lib/pelayanan'
+import { susunRekapAntrian } from '@/lib/rekap-antrian'
+import { useCetakLembar } from '@/lib/useCetakLembar'
 import { createKioskSocket } from '@/lib/socket'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
@@ -20,6 +23,7 @@ export default function PanelLoketPage() {
   const [errorMsg, setErrorMsg] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
+  const { lembar: rekap, cetak: cetakRekap } = useCetakLembar()
 
   const userPoli = user?.poli || ''
   const assignedPolies = useMemo(() => {
@@ -170,6 +174,7 @@ export default function PanelLoketPage() {
       <AudioCallBanner
         activeTicket={activeTicket}
         loketLabel={loketLabel}
+        waitingCount={waitingQueues.length}
         dismissed={bannerDismissed}
         onDismiss={() => setBannerDismissed(true)}
       />
@@ -211,9 +216,11 @@ export default function PanelLoketPage() {
             onSearchChange={setSearchQuery}
             onRefresh={fetchQueues}
             loading={loading}
+            onPrint={() => cetakRekap(susunRekapAntrian({ antrian: queues, loket: loketLabel, petugas: user?.namalengkap }))}
           />
         </div>
       </div>
+      <RekapAntrianCetak rekap={rekap} />
     </section>
   )
 }

@@ -1,5 +1,7 @@
 'use client'
 
+import Link from 'next/link'
+
 const STATUS_STYLE = {
   done: {
     card: 'border-emerald-300 bg-emerald-50',
@@ -35,6 +37,7 @@ export default function TodayQueueGridCard({
   onSearchChange,
   onRefresh,
   loading,
+  onPrint,
 }) {
   const counts = {
     all: queues.length,
@@ -174,18 +177,18 @@ export default function TodayQueueGridCard({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={onPrint}
             className="interaksi-rs rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2 font-bold text-slate-700 shadow-[0_2px_0_rgba(52,84,120,0.25)] hover:bg-slate-100"
           >
             Cetak Rekap Antrian
           </button>
-          <button
-            type="button"
-            onClick={() => onStatusFilterChange('all')}
+          {/* Daftar lengkap dengan cari, filter poli/jenis/tanggal, dan ekspor ada di Manajemen Antrian. */}
+          <Link
+            href="/dashboard/petugas/antrian"
             className="interaksi-rs rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 font-extrabold text-[#0D631B] shadow-[0_2px_0_rgba(13,99,27,0.25)] hover:bg-emerald-100"
           >
             Lihat Seluruh {queues.length} Pasien →
-          </button>
+          </Link>
         </div>
       </div>
     </div>
