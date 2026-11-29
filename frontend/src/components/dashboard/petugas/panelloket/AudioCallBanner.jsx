@@ -5,7 +5,7 @@ export default function AudioCallBanner({ activeTicket, loketLabel, onDismiss, d
 
   if (activeTicket) {
     return (
-      <div className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-white px-5 py-3.5 shadow-sm">
+      <div className="kotak-timbul timbul-hijau flex items-center justify-between gap-4 rounded-2xl px-5 py-3.5">
         <div className="flex items-center gap-3.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[#0D631B]">
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -61,7 +61,7 @@ export default function AudioCallBanner({ activeTicket, loketLabel, onDismiss, d
           </p>
         </div>
       </div>
-      <span className="shrink-0 rounded-full bg-red-700 px-3 py-1 text-[11px] font-extrabold text-white">
+      <span className="shrink-0 rounded-full bg-red-700 px-3 py-1 text-sm font-extrabold text-white">
         Peringatan
       </span>
     </div>

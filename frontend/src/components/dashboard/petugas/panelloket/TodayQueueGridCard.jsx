@@ -2,25 +2,25 @@
 
 const STATUS_STYLE = {
   done: {
-    card: 'border-emerald-100 bg-emerald-50/40',
+    card: 'border-emerald-300 bg-emerald-50',
     code: 'text-[#0D631B]',
     label: 'Selesai',
     badge: 'text-[#0D631B]',
   },
   called: {
-    card: 'border-sky-300 bg-sky-100/80 ring-2 ring-sky-300/60',
+    card: 'border-sky-400 bg-sky-100 ring-2 ring-sky-300/60',
     code: 'text-sky-900',
     label: 'Dilayani',
     badge: 'text-sky-800',
   },
   waiting: {
-    card: 'border-amber-100 bg-amber-50/50',
+    card: 'border-amber-300 bg-amber-50',
     code: 'text-amber-800',
     label: 'Menunggu',
     badge: 'text-amber-700',
   },
   skipped: {
-    card: 'border-red-100 bg-red-50/50',
+    card: 'border-red-300 bg-red-50',
     code: 'text-red-700',
     label: 'Dilewati',
     badge: 'text-red-700',
@@ -67,20 +67,21 @@ export default function TodayQueueGridCard({
   ]
 
   return (
-    <div className="flex flex-col justify-between rounded-3xl border border-white bg-white/95 p-5 shadow-sm">
+    <div className="kotak-timbul flex flex-col justify-between rounded-3xl p-5">
       {/* Filter Bar & Search */}
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
           <div className="flex flex-wrap items-center gap-2">
             {chips.map((chip) => (
               <button
                 key={chip.key}
                 type="button"
                 onClick={() => onStatusFilterChange(chip.key)}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                aria-pressed={statusFilter === chip.key}
+                className={`interaksi-rs flex items-center gap-1.5 rounded-full border-[1.5px] px-2.5 py-1.5 text-xs font-bold ${
                   statusFilter === chip.key
-                    ? 'bg-slate-800 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'border-slate-800 bg-slate-800 text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 <span className={`h-2 w-2 rounded-full ${chip.dot}`} />
@@ -95,14 +96,14 @@ export default function TodayQueueGridCard({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Cari No. Antrian..."
-              className="w-44 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 focus:bg-white"
+              className="w-40 rounded-xl border-[1.5px] border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-inner outline-none focus:border-emerald-500"
             />
             <button
               type="button"
               onClick={onRefresh}
               disabled={loading}
               title="Muat ulang daftar antrian"
-              className="rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+              className="interaksi-rs rounded-xl border-[1.5px] border-slate-300 bg-white p-2 text-slate-700 shadow-[0_2px_0_rgba(52,84,120,0.25)] hover:bg-slate-100 disabled:opacity-50"
             >
               <svg className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -120,7 +121,7 @@ export default function TodayQueueGridCard({
         <div className="mt-4 mb-3 flex items-center justify-between">
           <div>
             <h2 className="text-base font-black text-slate-800">Daftar Antrian Pendaftaran Hari Ini</h2>
-            <p className="text-xs text-slate-500">Pembaruan otomatis real-time via WebSocket</p>
+            <p className="text-xs text-slate-600">Diperbarui otomatis setiap ada perubahan antrian</p>
           </div>
         </div>
 
@@ -137,20 +138,20 @@ export default function TodayQueueGridCard({
               return (
                 <div
                   key={item.tiketreg || item.noindex}
-                  className={`flex flex-col justify-between rounded-2xl border p-3 transition ${style.card}`}
+                  className={`flex flex-col justify-between rounded-2xl border-[1.5px] p-3 shadow-[0_2px_0_rgba(52,84,120,0.15)] transition ${style.card}`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className={`text-base font-black tracking-tight tabular-nums ${style.code}`}>
                       {item.tiketreg}
                     </span>
-                    <span className={`text-[10px] font-extrabold uppercase ${style.badge}`}>{style.label}</span>
+                    <span className={`text-xs font-extrabold uppercase ${style.badge}`}>{style.label}</span>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-1 text-[10px]">
-                    <span className="rounded bg-white/80 px-1.5 py-0.5 font-extrabold text-slate-700 uppercase">
+                  <div className="mt-2 flex items-center justify-between gap-1 text-xs">
+                    <span className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-extrabold text-slate-700 uppercase">
                       {isBpjs ? 'BPJS' : 'UMUM'}
                     </span>
-                    <span className="font-semibold text-slate-500">
+                    <span className="font-semibold text-slate-600">
                       {item.jamdatang ? String(item.jamdatang).slice(0, 5) : '--:--'}
                     </span>
                   </div>
@@ -166,7 +167,7 @@ export default function TodayQueueGridCard({
       </div>
 
       {/* Footer */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-sm text-slate-600">
         <span>
           Menampilkan <strong>{filtered.length}</strong> dari <strong>{queues.length}</strong> antrian hari ini
         </span>
@@ -174,14 +175,14 @@ export default function TodayQueueGridCard({
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-bold text-slate-700 transition hover:bg-slate-100"
+            className="interaksi-rs rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2 font-bold text-slate-700 shadow-[0_2px_0_rgba(52,84,120,0.25)] hover:bg-slate-100"
           >
             Cetak Rekap Antrian
           </button>
           <button
             type="button"
             onClick={() => onStatusFilterChange('all')}
-            className="rounded-xl bg-emerald-50 px-3.5 py-2 font-extrabold text-[#0D631B] transition hover:bg-emerald-100"
+            className="interaksi-rs rounded-xl border-[1.5px] border-emerald-300 bg-emerald-50 px-3.5 py-2 font-extrabold text-[#0D631B] shadow-[0_2px_0_rgba(13,99,27,0.25)] hover:bg-emerald-100"
           >
             Lihat Seluruh {queues.length} Pasien →
           </button>

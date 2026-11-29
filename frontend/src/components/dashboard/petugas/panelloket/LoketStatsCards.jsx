@@ -1,6 +1,14 @@
 'use client'
 
+import { formatMenitDetik } from '@/lib/pelayanan'
+
+// Lima kartu ringkasan Panel Loket. Setiap kartu punya warna latar sendiri (kotak timbul) agar mudah dibedakan:
+// Menunggu = kuning/jingga, Dilewati = merah (U11), Selesai = hijau, Rata Pelayanan = biru atau merah bila melewati target.
 export default function LoketStatsCards({ stats }) {
+  const rata = stats.rataPelayanan
+  const target = formatMenitDetik(stats.targetPelayananDetik)
+  const melewatiTarget = rata.detik !== null && rata.detik > stats.targetPelayananDetik
+
   const cards = [
     {
       label: 'TOTAL HARI INI',
@@ -8,7 +16,8 @@ export default function LoketStatsCards({ stats }) {
       unit: 'Pasien',
       sub: 'Antrian terdaftar hari ini',
       color: 'text-slate-800',
-      badgeBg: 'bg-blue-50 text-blue-700',
+      timbul: '',
+      dot: 'bg-slate-500',
     },
     {
       label: 'MENUNGGU ANTRIAN',
@@ -16,15 +25,17 @@ export default function LoketStatsCards({ stats }) {
       unit: 'Pasien',
       sub: 'Siap dipanggil di loket',
       color: 'text-amber-700',
-      badgeBg: 'bg-amber-50 text-amber-700',
+      timbul: 'timbul-amber',
+      dot: 'bg-amber-500',
     },
     {
       label: 'SELESAI DILAYANI',
       value: stats.done,
       unit: 'Pasien',
       sub: stats.total > 0 ? `${Math.round((stats.done / stats.total) * 100)}% selesai hari ini` : '0% selesai hari ini',
-      color: 'text-[#0D631B]',
-      badgeBg: 'bg-emerald-50 text-[#0D631B]',
+      color: 'text-emerald-700',
+      timbul: 'timbul-hijau',
+      dot: 'bg-emerald-600',
     },
     {
       label: 'DILEWATI / BATAL',
@@ -32,15 +43,23 @@ export default function LoketStatsCards({ stats }) {
       unit: 'Pasien',
       sub: 'Bisa dipanggil kembali',
       color: 'text-red-700',
-      badgeBg: 'bg-red-50 text-red-700',
+      timbul: 'timbul-merah',
+      dot: 'bg-red-600',
     },
     {
       label: 'RATA PELAYANAN',
-      value: stats.avgServiceLabel,
+      value: rata.label,
       unit: 'Mnt / Pasien',
-      sub: 'Standar target < 05:00',
-      color: 'text-sky-700',
-      badgeBg: 'bg-sky-50 text-sky-700',
+      sub:
+        rata.detik === null
+          ? `Belum ada pasien selesai · Target < ${target}`
+          : melewatiTarget
+            ? `Melewati target ${target}`
+            : `Sesuai target < ${target}`,
+      color: melewatiTarget ? 'text-red-700' : 'text-sky-700',
+      timbul: melewatiTarget ? 'timbul-merah' : 'timbul-biru',
+      dot: melewatiTarget ? 'bg-red-600' : 'bg-sky-600',
+      penanda: melewatiTarget ? 'melewati-target' : 'sesuai-target',
     },
   ]
 
@@ -49,17 +68,21 @@ export default function LoketStatsCards({ stats }) {
       {cards.map((card) => (
         <div
           key={card.label}
-          className="flex flex-col justify-between rounded-2xl border border-white bg-white/95 p-4 shadow-sm"
+          data-kartu={card.label}
+          data-target={card.penanda}
+          className={`kotak-timbul ${card.timbul} flex flex-col justify-between rounded-2xl p-4`}
         >
           <div className="flex items-start justify-between gap-2">
-            <span className="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">{card.label}</span>
-            <span className={`h-2.5 w-2.5 rounded-full ${card.badgeBg.split(' ')[0]}`} />
+            <span className="text-xs font-extrabold tracking-wider text-slate-600 uppercase">{card.label}</span>
+            <span className={`h-2.5 w-2.5 rounded-full ${card.dot}`} />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className={`text-2xl font-black tracking-tight tabular-nums ${card.color}`}>{card.value}</span>
-            <span className="text-xs font-semibold text-slate-400">{card.unit}</span>
+            <span className={`text-3xl font-black tracking-tight tabular-nums ${card.color}`}>{card.value}</span>
+            <span className="text-sm font-semibold text-slate-600">{card.unit}</span>
           </div>
-          <p className="mt-2 text-[11px] font-semibold text-slate-500">{card.sub}</p>
+          <p className={`mt-2 text-xs font-semibold ${melewatiTarget && card.penanda ? 'text-red-700' : 'text-slate-600'}`}>
+            {card.sub}
+          </p>
         </div>
       ))}
     </div>

@@ -4,30 +4,12 @@ import { useSesi } from '@/components/dashboard/DashboardShell'
 import { formatLoket } from '@/components/dashboard/menu'
 import ActiveTicketControlCard from '@/components/dashboard/petugas/panelloket/ActiveTicketControlCard'
 import AudioCallBanner from '@/components/dashboard/petugas/panelloket/AudioCallBanner'
-import BpjsSepStatusCard from '@/components/dashboard/petugas/panelloket/BpjsSepStatusCard'
 import LoketStatsCards from '@/components/dashboard/petugas/panelloket/LoketStatsCards'
 import TodayQueueGridCard from '@/components/dashboard/petugas/panelloket/TodayQueueGridCard'
 import api, { sesiBerakhir } from '@/lib/api'
+import { hitungRataPelayanan, targetPelayananDetik } from '@/lib/pelayanan'
 import { createKioskSocket } from '@/lib/socket'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-
-function computeAvgServiceLabel(queues) {
-  const durations = queues
-    .map((q) => {
-      const start = q.task?.task3 || q.waktu_dipanggil
-      const end = q.task?.task5 || q.task?.task2
-      if (!start || !end) return null
-      const diffSec = Math.max(0, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 1000))
-      return Number.isFinite(diffSec) ? diffSec : null
-    })
-    .filter((v) => v !== null)
-
-  if (durations.length === 0) return '00:00'
-  const avgSec = Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)
-  const mins = String(Math.floor(avgSec / 60)).padStart(2, '0')
-  const secs = String(avgSec % 60).padStart(2, '0')
-  return `${mins}:${secs}`
-}
 
 export default function PanelLoketPage() {
   const { user } = useSesi()
@@ -120,7 +102,9 @@ export default function PanelLoketPage() {
       waiting: waitingQueues.length,
       done: queues.filter((q) => q.status_pendaftaran === 'done').length,
       skipped: queues.filter((q) => q.status_pendaftaran === 'skipped').length,
-      avgServiceLabel: computeAvgServiceLabel(queues),
+      // Rata lama pelayanan loket: dipanggil (task2) -> Selesai (task3), dibandingkan dengan target RS (F29, U12).
+      rataPelayanan: hitungRataPelayanan(queues),
+      targetPelayananDetik: targetPelayananDetik(),
     }),
     [queues, waitingQueues.length]
   )
@@ -216,7 +200,6 @@ export default function PanelLoketPage() {
             onFinish={handleFinish}
             onCallNext={handleCallNext}
           />
-          <BpjsSepStatusCard />
         </div>
 
         <div className="xl:col-span-7">
