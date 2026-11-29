@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import api from '@/lib/api'
-import { createKioskSocket } from '@/lib/socket'
+import { createKioskSocket, gabungRuang } from '@/lib/socket'
 import { useEffect, useState } from 'react'
 
 export default function KioskWelcomePage() {
@@ -13,20 +13,16 @@ export default function KioskWelcomePage() {
   })
 
   useEffect(() => {
+    let aktif = true
+
+    // Jumlah pasien yang masih menunggu, dihitung Backend per jenis penjamin (GET /api/kiosk).
     const fetchAntrianSummary = async () => {
       try {
-        const res = await api.get('/antrian/display')
-        const polies = res.data?.data?.polies || res.data?.polies || []
-
-        const total = polies.reduce(
-          (acc, item) => ({
-            bpjs: acc.bpjs + (Number(item.totalBpjs) || 0),
-            umum: acc.umum + (Number(item.totalUmum) || 0),
-          }),
-          { bpjs: 0, umum: 0 }
-        )
-
-        setAntrianCount(total)
+        const res = await api.get('/kiosk')
+        const ringkasan = res.data?.data?.ringkasan
+        if (aktif && ringkasan) {
+          setAntrianCount({ bpjs: Number(ringkasan.bpjs) || 0, umum: Number(ringkasan.umum) || 0 })
+        }
       } catch (error) {
         console.error('Gagal memuat total antrian:', error)
       }
@@ -34,13 +30,16 @@ export default function KioskWelcomePage() {
 
     fetchAntrianSummary()
 
+    // Cadangan bila koneksi real-time terputus.
     const interval = setInterval(fetchAntrianSummary, 15000)
     const socket = createKioskSocket()
-    socket.emit('join:kiosk')
+    const lepasRuang = gabungRuang(socket, 'join:kiosk', fetchAntrianSummary)
     socket.on('queue:update', fetchAntrianSummary)
 
     return () => {
+      aktif = false
       clearInterval(interval)
+      lepasRuang()
       socket.off('queue:update', fetchAntrianSummary)
       socket.disconnect()
     }
@@ -54,7 +53,7 @@ export default function KioskWelcomePage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[1360px] flex-1 flex-col items-center justify-center overflow-y-auto px-10 pt-10 pb-14">
+      <main className="mx-auto flex w-full max-w-340 flex-1 flex-col items-center justify-center overflow-y-auto px-10 pt-10 pb-14">
         <div className="mb-9 text-center">
           <h1 className="text-[40px] leading-tight font-black tracking-tight text-[#111C2D] uppercase md:text-[48px]">
             SELAMAT DATANG DI <span className="text-[#0D631B]">RS UMMU HANI</span>
@@ -274,7 +273,7 @@ export default function KioskWelcomePage() {
             </svg>
             Sentuh Layar Untuk Memilih
           </span>
-          <span className="h-4 w-[1px] bg-[#BFCABA]" />
+          <span className="h-4 w-px bg-[#BFCABA]" />
           <span className="font-bold tracking-wide text-[#334155]">KIOSK ID: KSK-UMH-01</span>
         </div>
       </footer>
