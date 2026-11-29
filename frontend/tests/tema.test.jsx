@@ -56,8 +56,28 @@ describe('Tema dashboard: penyimpanan dan bawaan', () => {
 
   it('skrip awal memasang tema tersimpan sebelum halaman tampil (tanpa kedipan terang)', () => {
     window.localStorage.setItem(KUNCI_TEMA, 'gelap')
+    window.history.pushState({}, '', '/dashboard/petugas')
     new Function(SKRIP_TEMA_AWAL)()
     expect(document.documentElement.dataset.tema).toBe('gelap')
+  })
+
+  it('skrip awal tidak menandai halaman Kiosk/Display (tema hanya untuk dashboard)', () => {
+    window.localStorage.setItem(KUNCI_TEMA, 'gelap')
+    window.history.pushState({}, '', '/kiosk')
+    new Function(SKRIP_TEMA_AWAL)()
+    expect(document.documentElement.dataset.tema).toBeUndefined()
+    window.history.pushState({}, '', '/')
+  })
+
+  it('skrip tema dipasang di <head> root layout, bukan <script> di layout dashboard yang dibuat ulang saat pindah halaman', () => {
+    const fs = require('node:fs')
+    const path = require('node:path')
+    const layoutRoot = fs.readFileSync(path.resolve(__dirname, '../src/app/layout.js'), 'utf8')
+    expect(layoutRoot).toMatch(/<head>[\s\S]*<script dangerouslySetInnerHTML=\{\{ __html: SKRIP_TEMA_AWAL \}\} \/>[\s\S]*<\/head>/)
+    for (const role of ['petugas', 'admin']) {
+      const layout = fs.readFileSync(path.resolve(__dirname, `../src/app/dashboard/${role}/layout.jsx`), 'utf8')
+      expect(layout).not.toMatch(/<script/)
+    }
   })
 })
 

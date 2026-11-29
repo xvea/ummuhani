@@ -138,6 +138,57 @@ describe('Kerangka dashboard Petugas Loket', () => {
   })
 })
 
+describe('Panel Loket (Chat 6: U9–U12, F29, Keputusan 19)', () => {
+  const selesai = (tiket, mulai, akhir) => ({
+    tiketreg: tiket,
+    poli: 'UMUM',
+    status_pendaftaran: 'done',
+    task: { task2: mulai, task3: akhir },
+  })
+
+  function dataLoket(antrian) {
+    api.get.mockImplementation((url) =>
+      Promise.resolve({ data: { success: true, data: url === '/auth/me' ? petugas : antrian } })
+    )
+  }
+
+  it('tidak ada kotak atau tulisan sistem luar (BPJS/SEP/V-Claim)', async () => {
+    dataLoket([])
+    const { container } = render(<PanelLoketPage />)
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/antrian'))
+    expect(container.textContent).not.toMatch(/SEP|V-Claim|VClaim|Sinkronisasi Data BPJS/)
+  })
+
+  it('kartu Menunggu dan Dilewati memakai warna berbeda (kuning vs merah)', async () => {
+    dataLoket([])
+    const { container } = render(<PanelLoketPage />)
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/antrian'))
+    const menunggu = container.querySelector('[data-kartu="MENUNGGU ANTRIAN"]')
+    const dilewati = container.querySelector('[data-kartu="DILEWATI / BATAL"]')
+    expect(menunggu.className).toContain('timbul-amber')
+    expect(dilewati.className).toContain('timbul-merah')
+  })
+
+  it('Rata Pelayanan dihitung dari data nyata dan sesuai target ditandai biru', async () => {
+    dataLoket([selesai('A-001', '2026-11-29T02:00:00.000Z', '2026-11-29T02:03:00.000Z')])
+    const { container } = render(<PanelLoketPage />)
+    await waitFor(() => expect(screen.getByText('03:00')).toBeTruthy())
+    const kartu = container.querySelector('[data-kartu="RATA PELAYANAN"]')
+    expect(kartu.dataset.target).toBe('sesuai-target')
+    expect(kartu.textContent).toContain('Sesuai target < 05:00')
+  })
+
+  it('Rata Pelayanan yang melewati target 05:00 berubah merah dengan keterangan', async () => {
+    dataLoket([selesai('A-001', '2026-11-29T02:00:00.000Z', '2026-11-29T02:07:30.000Z')])
+    const { container } = render(<PanelLoketPage />)
+    await waitFor(() => expect(screen.getByText('07:30')).toBeTruthy())
+    const kartu = container.querySelector('[data-kartu="RATA PELAYANAN"]')
+    expect(kartu.dataset.target).toBe('melewati-target')
+    expect(kartu.className).toContain('timbul-merah')
+    expect(kartu.textContent).toContain('Melewati target 05:00')
+  })
+})
+
 describe('Sesi berakhir di halaman Petugas', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
