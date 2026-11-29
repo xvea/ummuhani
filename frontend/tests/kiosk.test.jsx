@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
 import KioskPilihPoliPage from '@/app/kiosk/daftar/page'
@@ -13,13 +13,23 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/lib/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
-vi.mock('@/lib/socket', () => ({
-  createKioskSocket: () => ({
+// Socket palsu yang menyimpan handler agar tes bisa meniru event dari Backend.
+const socket = vi.hoisted(() => {
+  const handlers = {}
+  return {
+    handlers,
+    connected: false,
     emit: vi.fn(),
-    on: vi.fn(),
+    on: vi.fn((event, handler) => {
+      handlers[event] = handler
+    }),
     off: vi.fn(),
     disconnect: vi.fn(),
-  }),
+  }
+})
+vi.mock('@/lib/socket', async (importOriginal) => ({
+  ...(await importOriginal()),
+  createKioskSocket: () => socket,
 }))
 
 describe('Kiosk 1 - Pilih jenis pasien', () => {
@@ -41,6 +51,46 @@ describe('Kiosk 1 - Pilih jenis pasien', () => {
 
     expect(push).toHaveBeenNthCalledWith(1, '/kiosk/daftar?jenis=bpjs')
     expect(push).toHaveBeenNthCalledWith(2, '/kiosk/daftar?jenis=umum')
+  })
+
+  const ringkasan = (bpjs, umum) => ({ data: { success: true, data: { ringkasan: { bpjs, umum, menunggu: bpjs + umum }, polies: [] } } })
+
+  it('menampilkan jumlah pasien BPJS dan Umum yang sedang menunggu dari GET /api/kiosk', async () => {
+    api.get.mockReset()
+    api.get.mockResolvedValue(ringkasan(3, 5))
+    render(<KioskWelcomePage />)
+
+    await waitFor(() => expect(screen.getByText('3 Org')).toBeTruthy())
+    expect(screen.getByText('5 Org')).toBeTruthy()
+    expect(api.get).toHaveBeenCalledWith('/kiosk')
+  })
+
+  it('jumlah antrian berubah tanpa refresh saat Backend menyiarkan queue:update', async () => {
+    api.get.mockReset()
+    api.get.mockResolvedValueOnce(ringkasan(1, 0)).mockResolvedValue(ringkasan(2, 4))
+    render(<KioskWelcomePage />)
+    await waitFor(() => expect(screen.getByText('1 Org')).toBeTruthy())
+
+    await act(async () => {
+      socket.handlers['queue:update']({ actionType: 'create' })
+    })
+    await waitFor(() => expect(screen.getByText('2 Org')).toBeTruthy())
+    expect(screen.getByText('4 Org')).toBeTruthy()
+  })
+
+  it('bergabung ke ruang kiosk setiap kali tersambung, termasuk setelah koneksi putus', async () => {
+    api.get.mockReset()
+    api.get.mockResolvedValue(ringkasan(0, 0))
+    socket.emit.mockClear()
+    render(<KioskWelcomePage />)
+
+    await act(async () => {
+      socket.handlers.connect()
+    })
+    await act(async () => {
+      socket.handlers.connect()
+    })
+    expect(socket.emit.mock.calls.filter(([event]) => event === 'join:kiosk')).toHaveLength(2)
   })
 })
 
