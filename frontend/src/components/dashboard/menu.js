@@ -7,9 +7,9 @@ export const MENU = {
     label: 'Petugas Loket',
     item: [
       { href: '/dashboard/petugas', label: 'Dashboard (Panel Loket)', ikon: 'dashboard', siap: true },
-      { href: '/dashboard/petugas/pendaftaran', label: 'Pendaftaran Pasien', ikon: 'pendaftaran', siap: false },
-      { href: '/dashboard/petugas/antrian', label: 'Manajemen Antrian', ikon: 'antrian', siap: false },
-      { href: '/dashboard/petugas/jadwal-dokter', label: 'Jadwal Dokter', ikon: 'jadwal', siap: false },
+      { href: '/dashboard/petugas/pendaftaran', label: 'Pendaftaran Pasien', ikon: 'pendaftaran', siap: true },
+      { href: '/dashboard/petugas/antrian', label: 'Manajemen Antrian', ikon: 'antrian', siap: true },
+      { href: '/dashboard/petugas/jadwal-dokter', label: 'Jadwal Dokter', ikon: 'jadwal', siap: true },
     ],
   },
   admin: {
