@@ -2,8 +2,10 @@
 
 import { useRouter, useSearchParams } from 'next/navigation'
 import api from '@/lib/api'
-import { createKioskSocket } from '@/lib/socket'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { createKioskSocket, gabungRuang } from '@/lib/socket'
+import { buatKunciKiosk, jamWib, statusPoli, alasanTidakTersedia, teksDokterKartu } from '@/lib/kiosk'
+import ModalPoliTidakTersedia from '@/components/kiosk/ModalPoliTidakTersedia'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 function getPoliIcon(namaPoli = '', isOpen = true) {
   const name = namaPoli.toLowerCase()
@@ -120,8 +122,26 @@ function PilihPoliContent() {
   const [poliList, setPoliList] = useState([])
   const [loading, setLoading] = useState(true)
   const [submittingPoli, setSubmittingPoli] = useState(null)
-  const [errorModal, setErrorModal] = useState(null)
+  // Jendela peringatan Kiosk 4: { poli, jenis: 'tutup' | 'penuh' | 'gagal', pesan }
+  const [peringatan, setPeringatan] = useState(null)
   const [currentTime, setCurrentTime] = useState('')
+  const [jam, setJam] = useState('')
+
+  // Pengaman sentuhan ganda (B14): kunci tombol selama tiket diproses dan satu kunci permintaan per pasien.
+  const sedangMengirim = useRef(false)
+  const kunciPasien = useRef(null)
+
+  // Next.js 16 menyembunyikan halaman (<Activity>) saat pindah halaman, bukan membuangnya.
+  // Saat halaman disembunyikan, pilihan pasien sebelumnya dibersihkan agar tidak muncul lagi untuk pasien berikutnya.
+  useLayoutEffect(() => {
+    kunciPasien.current = buatKunciKiosk()
+    return () => {
+      kunciPasien.current = null
+      sedangMengirim.current = false
+      setSubmittingPoli(null)
+      setPeringatan(null)
+    }
+  }, [])
 
   useEffect(() => {
     const updateClock = () => {
@@ -133,6 +153,7 @@ function PilihPoliContent() {
         hour12: false,
       })
       setCurrentTime(`${timeStr.replace('.', ':')} WIB`)
+      setJam(jamWib(now))
     }
 
     updateClock()
@@ -142,8 +163,9 @@ function PilihPoliContent() {
 
   const fetchAllPoli = useCallback(async () => {
     try {
-      const res = await api.get('/poli')
-      const rawData = res.data?.data || res.data || []
+      // GET /api/kiosk: poli beserta dokter & jadwal hari ini, kuota, dan status penuh.
+      const res = await api.get('/kiosk')
+      const rawData = res.data?.data?.polies || []
 
       // Urutan sudah ditentukan Backend: poli Buka dulu, lalu urutan dari Admin, lalu nama.
       setPoliList(Array.isArray(rawData) ? rawData : [])
@@ -160,53 +182,56 @@ function PilihPoliContent() {
       if (active) await fetchAllPoli()
     })()
 
+    // Status poli, kuota, dan jumlah tiket berubah real-time (Admin membuka/menutup poli, tiket diambil di Kiosk lain).
     const socket = createKioskSocket()
-    socket.emit('join:kiosk')
+    const lepasRuang = gabungRuang(socket, 'join:kiosk', fetchAllPoli)
     socket.on('poli:update', fetchAllPoli)
     socket.on('poli:status', fetchAllPoli)
+    socket.on('queue:update', fetchAllPoli)
 
     return () => {
       active = false
+      lepasRuang()
       socket.off('poli:update', fetchAllPoli)
       socket.off('poli:status', fetchAllPoli)
+      socket.off('queue:update', fetchAllPoli)
       socket.disconnect()
     }
   }, [fetchAllPoli])
 
-  const totalOpenPoli = poliList.filter((p) => p.aktifonline === 1 || p.aktifonline === true).length
+  const totalOpenPoli = poliList.filter((p) => statusPoli(p) === 'buka').length
+
+  const tutupPeringatan = useCallback(() => setPeringatan(null), [])
 
   const handleSelectPoli = async (poli) => {
-    const isOpen = poli.aktifonline === 1 || poli.aktifonline === true
-    if (!isOpen || submittingPoli) return
+    // Activity Diagram #1: poli tutup / penuh → tampilkan peringatan, tiket tidak dibuat.
+    const status = statusPoli(poli)
+    if (status !== 'buka') {
+      setPeringatan({ poli, jenis: status })
+      return
+    }
+    if (sedangMengirim.current) return
+    sedangMengirim.current = true
 
     setSubmittingPoli(poli.kode_poli)
-    setErrorModal(null)
+    setPeringatan(null)
 
     try {
+      if (!kunciPasien.current) kunciPasien.current = buatKunciKiosk()
       const res = await api.post('/antrian', {
         poli: poli.kode_poli,
-        jenisantrian: isBpjs ? 'BPJS' : 'Umum',
+        jenisantrian: isBpjs ? 'BPJS' : 'UMUM',
+        kunci: kunciPasien.current,
       })
       const ticket = res.data?.data || res.data
 
-      let sisaAntrian = Math.max(0, (Number(ticket?.noantripoli) || 1) - 1)
-      try {
-        const displayRes = await api.get(`/antrian/display?poli=${encodeURIComponent(poli.kode_poli)}`)
-        const polies = displayRes.data?.data?.polies || []
-        const matched = polies.find((p) => p.kode_poli === poli.kode_poli) || polies[0]
-        if (matched && typeof matched.totalMenunggu === 'number') {
-          sisaAntrian = Math.max(0, matched.totalMenunggu - 1)
-        }
-      } catch {
-        // Fallback ke perhitungan noantripoli - 1 jika display gagal dimuat
-      }
-
+      // Sisa antrian dihitung Backend dari antrean loket bersama semua poli.
       const ticketPayload = {
         ...ticket,
         nama_poli: ticket?.poliRef?.poli || poli.poli,
-        nama_dokter: ticket?.dokterRef?.namadokter || poli.namadokter || null,
-        sisa_antrian: sisaAntrian,
-        jenis_pasien: isBpjs ? 'BPJS' : 'Umum',
+        lokasi_poli: ticket?.poliRef?.lokasi || poli.lokasi || null,
+        sisa_antrian: Number(ticket?.sisa_antrian) || 0,
+        jenis_pasien: isBpjs ? 'BPJS' : 'UMUM',
       }
 
       if (typeof window !== 'undefined') {
@@ -218,17 +243,18 @@ function PilihPoliContent() {
     } catch (err) {
       const errData = err?.response?.data
       const code = errData?.details?.code
-      const message =
-        errData?.message ||
-        (code === 'POLI_CLOSED'
-          ? 'Poli sedang tutup. Silakan pilih poliklinik lain.'
-          : code === 'POLI_FULL'
-            ? 'Kuota antrian poli hari ini sudah penuh.'
-            : 'Gagal mengambil nomor antrian. Silakan coba lagi.')
-
-      setErrorModal({ code, message, poliName: poli.poli })
+      if (code === 'POLI_CLOSED' || code === 'POLI_FULL') {
+        setPeringatan({ poli, jenis: code === 'POLI_FULL' ? 'penuh' : 'tutup' })
+      } else {
+        setPeringatan({
+          poli,
+          jenis: 'gagal',
+          pesan: errData?.message || 'Gagal mengambil nomor antrian. Silakan coba lagi atau hubungi petugas.',
+        })
+      }
       fetchAllPoli()
     } finally {
+      sedangMengirim.current = false
       setSubmittingPoli(null)
     }
   }
@@ -241,7 +267,7 @@ function PilihPoliContent() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[1360px] flex-1 flex-col justify-between overflow-hidden px-10 py-6">
+      <main className="mx-auto flex w-full max-w-340 flex-1 flex-col justify-between overflow-hidden px-10 py-6">
         {/* Bagian Atas: Navigasi Kembali, Kategori Registrasi, & Judul */}
         <div className="shrink-0">
           {/* Baris 1: Tombol Kembali & Badge Kategori Registrasi */}
@@ -316,22 +342,22 @@ function PilihPoliContent() {
                   <circle cx="12" cy="12" r="2" />
                   <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14" />
                 </svg>
-                <span>LOKET BUKA: {totalOpenPoli} POLI</span>
+                <span>POLI BUKA: {totalOpenPoli}</span>
               </div>
-              <span className="h-4 w-[1px] bg-[#BFCABA]/60" />
+              <span className="h-4 w-px bg-[#BFCABA]/60" />
               <span className="text-sm font-black text-[#111C2D]">{currentTime || '--:-- WIB'}</span>
             </div>
           </div>
         </div>
 
         {/* ================= AREA GRID POLIKLINIK (SCROLLABLE JIKA > 6 POLI) ================= */}
-        <div className="my-1 max-h-[450px] flex-1 overflow-y-auto pr-1">
+        <div className="my-1 min-h-0 flex-1 overflow-y-auto pr-1">
           {loading ? (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div
                   key={n}
-                  className="h-[205px] animate-pulse rounded-[24px] border border-white/80 bg-white/60 p-6"
+                  className="h-[190px] animate-pulse rounded-[24px] border border-white/80 bg-white/60 p-6"
                 />
               ))}
             </div>
@@ -342,16 +368,19 @@ function PilihPoliContent() {
           ) : (
             <div className="grid grid-cols-1 gap-5 pb-2 md:grid-cols-3">
               {poliList.map((poli) => {
-                const isOpen = poli.aktifonline === 1 || poli.aktifonline === true
+                const status = statusPoli(poli)
+                const isOpen = status === 'buka'
+                const dokterKartu = teksDokterKartu(poli, jam)
+                const sisaKuota = poli.sisa_kuota
 
                 return (
                   <div
                     key={poli.kode_poli}
                     onClick={() => handleSelectPoli(poli)}
-                    className={`relative flex h-[205px] overflow-hidden rounded-[24px] transition-all ${
+                    className={`relative flex h-[190px] overflow-hidden rounded-[24px] transition-all ${
                       isOpen
                         ? 'cursor-pointer border border-white bg-white/95 shadow-[0_8px_24px_rgba(17,28,45,0.05)] hover:bg-white hover:shadow-md active:scale-[0.99]'
-                        : 'cursor-not-allowed border border-white/60 bg-[#CCE2F8]/55 opacity-85'
+                        : 'cursor-pointer border border-white/60 bg-[#CCE2F8]/55 opacity-85'
                     }`}
                   >
                     {/* Strip Vertikal Kiri (Hijau saat Buka, Abu/Biru saat Tutup) */}
@@ -374,6 +403,11 @@ function PilihPoliContent() {
                           <span className="flex items-center gap-1.5 rounded-full bg-[#A3F69C]/40 px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#0D631B] uppercase">
                             <span className="h-2 w-2 rounded-full bg-[#0D631B]" />
                             BUKA
+                          </span>
+                        ) : status === 'penuh' ? (
+                          <span className="flex items-center gap-1.5 rounded-full bg-[#FFDCC3] px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#964900] uppercase">
+                            <span className="h-2 w-2 rounded-full bg-[#964900]" />
+                            PENUH
                           </span>
                         ) : (
                           <span className="flex items-center gap-1.5 rounded-full bg-[#FFDAD6] px-3 py-1 text-[11px] font-extrabold tracking-wider text-[#93000A] uppercase">
@@ -418,9 +452,15 @@ function PilihPoliContent() {
                               <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4" />
                               <circle cx="20" cy="10" r="2" />
                             </svg>
-                            <span className="truncate">{poli.namadokter || `Dokter ${poli.poli}`}</span>
+                            <span className="truncate">
+                              {dokterKartu ? `${dokterKartu.nama} · ${dokterKartu.jam}` : 'Dokter jaga poliklinik'}
+                            </span>
                           </div>
-                          <span className="ml-2 shrink-0 text-[11px] font-extrabold text-[#0D631B]">Tersedia</span>
+                          {sisaKuota !== null && sisaKuota !== undefined && sisaKuota <= 10 ? (
+                            <span className="ml-2 shrink-0 text-[11px] font-extrabold text-[#964900]">Sisa {sisaKuota}</span>
+                          ) : (
+                            <span className="ml-2 shrink-0 text-[11px] font-extrabold text-[#0D631B]">Tersedia</span>
+                          )}
                         </div>
                       ) : (
                         <div className="flex items-center gap-2 rounded-xl border border-white/50 bg-white/40 px-3.5 py-2 text-xs font-bold text-[#334155]/75">
@@ -436,7 +476,7 @@ function PilihPoliContent() {
                             <circle cx="12" cy="12" r="10" />
                             <polyline points="12 6 12 12 16 14" />
                           </svg>
-                          <span className="truncate">{poli.keterangan_tutup || 'Jadwal Praktek Sedang Tutup'}</span>
+                          <span className="truncate">{alasanTidakTersedia(poli, jam).singkat}</span>
                         </div>
                       )}
                     </div>
@@ -446,29 +486,12 @@ function PilihPoliContent() {
             </div>
           )}
         </div>
-
-        {/* ================= BANNER INFORMASI BAWAH ================= */}
-        <div className="mt-4 flex w-full shrink-0 items-center gap-3.5 rounded-2xl border border-white bg-white/90 px-6 py-3.5 shadow-sm backdrop-blur-md">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#CCE2F8] text-[#001D31]">
-            <svg
-              className="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-              <line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-          </div>
-          <p className="text-xs font-medium text-[#334155] md:text-sm">
-            Jika poli tujuan tidak terdaftar atau tutup, hubungi{' '}
-            <strong className="font-extrabold text-[#0D631B]">Petugas Informasi RS Ummu Hani.</strong>
+        {!loading && poliList.length > 6 && (
+          <p className="mt-2 shrink-0 text-center text-sm font-bold text-[#334155]">
+            Geser daftar ke atas untuk melihat {poliList.length - 6} poli lainnya ↓
           </p>
-        </div>
+        )}
+
       </main>
 
       {/* ================= FOOTER KIOSK (STICKY / FIXED DI BAWAH) ================= */}
@@ -501,7 +524,7 @@ function PilihPoliContent() {
             </svg>
             Sentuh Layar Untuk Memilih
           </span>
-          <span className="h-4 w-[1px] bg-[#BFCABA]" />
+          <span className="h-4 w-px bg-[#BFCABA]" />
           <span className="font-bold tracking-wide text-[#334155]">KIOSK ID: KSK-UMH-01</span>
         </div>
       </footer>
@@ -519,43 +542,15 @@ function PilihPoliContent() {
         </div>
       )}
 
-      {errorModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-6 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-3xl border border-white bg-white p-8 text-center shadow-2xl">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFDAD6] text-[#93000A]">
-              <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2.4}
-                  d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
-                />
-              </svg>
-            </div>
-            <h3 className="text-xl font-black text-[#111C2D]">
-              {errorModal.code === 'POLI_CLOSED'
-                ? 'Poliklinik Sedang Tutup'
-                : errorModal.code === 'POLI_FULL'
-                  ? 'Kuota Antrian Penuh'
-                  : 'Tidak Dapat Mengambil Antrian'}
-            </h3>
-            {errorModal.poliName && (
-              <p className="mt-1 text-sm font-bold text-[#0D631B]">{errorModal.poliName}</p>
-            )}
-            <p className="mt-3 text-sm font-medium text-[#334155]">{errorModal.message}</p>
-            <button
-              type="button"
-              onClick={() => setErrorModal(null)}
-              className="mt-6 w-full cursor-pointer rounded-2xl bg-[#0D631B] px-6 py-3.5 text-base font-extrabold text-white shadow-md transition hover:bg-[#002204]"
-            >
-              Tutup & Pilih Poli Lain
-            </button>
-          </div>
-        </div>
+      {peringatan && (
+        <ModalPoliTidakTersedia
+          key={`${peringatan.poli?.kode_poli}-${peringatan.jenis}`}
+          poli={peringatan.poli}
+          jenis={peringatan.jenis}
+          pesan={peringatan.pesan}
+          jam={jam}
+          onTutup={tutupPeringatan}
+        />
       )}
     </div>
   )

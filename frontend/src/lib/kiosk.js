@@ -1,0 +1,76 @@
+// Logika kecil layar Kiosk yang tidak bergantung pada tampilan (mudah dites).
+// Data poli berasal dari GET /api/kiosk: { aktifonline, penuh, sisa_kuota, dokter: [{ namadokter, hadir, jam_mulai, jam_selesai }] }.
+
+// Kunci permintaan dibuat sekali untuk setiap pasien agar sentuhan ganda tidak membuat dua tiket.
+// crypto.randomUUID hanya tersedia di HTTPS/localhost, sedangkan Kiosk di LAN bisa memakai http://<ip-server>.
+export function buatKunciKiosk() {
+  const acak = new Uint8Array(8)
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(acak)
+  else for (let i = 0; i < acak.length; i += 1) acak[i] = Math.floor(Math.random() * 256)
+  const hex = Array.from(acak, (b) => b.toString(16).padStart(2, '0')).join('')
+  return `kiosk-${Date.now().toString(36)}-${hex}`
+}
+
+export function poliBuka(poli) {
+  return poli?.aktifonline === 1 || poli?.aktifonline === true
+}
+
+// 'buka' | 'tutup' | 'penuh'
+export function statusPoli(poli) {
+  if (!poliBuka(poli)) return 'tutup'
+  return poli?.penuh ? 'penuh' : 'buka'
+}
+
+export function jamWib(date = new Date()) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date)
+}
+
+// Jadwal yang paling relevan ditampilkan: dokter hadir yang sedang/akan praktik, lalu dokter hadir lain, lalu yang tidak hadir.
+export function jadwalUtama(poli, jam = jamWib()) {
+  const dokter = Array.isArray(poli?.dokter) ? poli.dokter : []
+  const hadir = dokter.filter((d) => d.hadir)
+  return (
+    hadir.find((d) => d.jam_selesai > jam) || hadir[0] || dokter[0] || null
+  )
+}
+
+// Alasan poli tidak bisa dipilih, untuk kartu (singkat) dan jendela peringatan (lengkap).
+export function alasanTidakTersedia(poli, jam = jamWib()) {
+  if (statusPoli(poli) === 'penuh') {
+    return { kode: 'penuh', singkat: 'Kuota hari ini penuh', lengkap: 'kuota antrian hari ini sudah penuh.' }
+  }
+  const dokter = Array.isArray(poli?.dokter) ? poli.dokter : []
+  const hadir = dokter.filter((d) => d.hadir)
+  if (dokter.length === 0) {
+    return { kode: 'tanpa-jadwal', singkat: 'Tidak ada jadwal praktek hari ini', lengkap: 'tidak ada jadwal praktek dokter hari ini.' }
+  }
+  if (hadir.length === 0) {
+    return { kode: 'dokter-berhalangan', singkat: 'Dokter berhalangan hadir', lengkap: 'dokter berhalangan hadir hari ini.' }
+  }
+  const berikutnya = hadir.find((d) => d.jam_mulai > jam)
+  if (berikutnya) {
+    return {
+      kode: 'belum-mulai',
+      singkat: `Praktek buka pukul ${berikutnya.jam_mulai} WIB`,
+      lengkap: 'jam praktek dokter belum dimulai.',
+    }
+  }
+  if (hadir.every((d) => d.jam_selesai <= jam)) {
+    return { kode: 'sudah-selesai', singkat: 'Praktek hari ini sudah selesai', lengkap: 'jam praktek dokter hari ini sudah selesai.' }
+  }
+  return { kode: 'tutup', singkat: 'Pendaftaran sedang ditutup', lengkap: 'pendaftaran sedang ditutup sementara.' }
+}
+
+// Teks dokter di kartu poli yang buka, contoh "dr. Rahmat · 08:00–12:00" atau "dr. Rahmat +1 dokter".
+export function teksDokterKartu(poli, jam = jamWib()) {
+  const utama = jadwalUtama(poli, jam)
+  if (!utama || !utama.hadir) return null
+  const lain = (poli.dokter || []).filter((d) => d.hadir && d !== utama).length
+  const nama = lain > 0 ? `${utama.namadokter} +${lain} dokter` : utama.namadokter
+  return { nama, jam: `${utama.jam_mulai}–${utama.jam_selesai}` }
+}
