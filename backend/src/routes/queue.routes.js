@@ -7,7 +7,7 @@ const router = Router();
 router.get('/display', AntrianController.display);
 router.post('/', requiredBody(['poli']), AntrianController.ambilAntrian);
 router.get('/', authenticate, requirePetugas, AntrianController.list);
-router.post('/panggil', authenticate, requirePetugas, requiredBody(['poli']), AntrianController.panggilAntrian);
+router.post('/panggil', authenticate, requirePetugas, AntrianController.panggilAntrian);
 router.post('/:tiketreg/panggil-ulang', authenticate, requirePetugas, AntrianController.panggilUlang);
 router.post('/:tiketreg/lewati', authenticate, requirePetugas, AntrianController.lewatiAntrian);
 router.post('/:tiketreg/selesai', authenticate, requirePetugas, AntrianController.selesaiPelayanan);

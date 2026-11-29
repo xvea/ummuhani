@@ -14,13 +14,28 @@ const queueInclude = {
   dokterRef: { select: { kodedokter: true, namadokter: true, spesialisasi: true, aktif: true } }
 };
 
-function assignedPolies(user) {
-  return (user?.poli ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+// Antrean loket bersama untuk semua poli (Keputusan 3, FR-03): poli penugasan petugas (`User.poli`)
+// tidak lagi membatasi panggilan. Yang dijaga adalah kepemilikan: antrian yang sedang dipanggil hanya
+// boleh diproses loket yang memanggilnya (atau petugas yang memanggilnya bila loketnya dipindah Admin).
+function nomorLoket(user) {
+  return Number.isInteger(user?.loket) && user.loket > 0 ? user.loket : null;
 }
 
-function assertStaffOwnsPoli(user, poliCode) {
-  if (user?.grupuser === 'admin') return;
-  if (!assignedPolies(user).includes(poliCode)) throw new AppError(403, 'Petugas tidak ditugaskan pada poli tersebut');
+export function formatNomorLoket(loket) {
+  return `Loket ${String(loket).padStart(2, '0')}`;
+}
+
+function milikLoket(queue, user) {
+  if (user?.grupuser === 'admin') return true;
+  const loket = nomorLoket(user);
+  if (loket !== null && queue.loket === loket) return true;
+  return Boolean(user?.login) && queue.petugas === user.login;
+}
+
+function assertMilikLoket(queue, user) {
+  if (milikLoket(queue, user)) return;
+  const pemilik = Number.isInteger(queue.loket) ? formatNomorLoket(queue.loket) : 'loket lain';
+  throw new AppError(403, `Antrian ${queue.tiketreg} sedang dilayani ${pemilik}`, { tiketreg: queue.tiketreg, loket: queue.loket ?? null });
 }
 
 function actionResult(queue, actionType) {
@@ -142,65 +157,83 @@ export function resetPermintaanKiosk() {
   permintaanKiosk.clear();
 }
 
-export async function listQueues({ poliCode, status, date, user }) {
+export async function listQueues({ poliCode, status, date }) {
   const tanggalberobat = dateFromQuery(date);
   if (status && !isQueueStatus(status)) throw new AppError(400, 'Status antrean tidak valid', { allowed: Object.values(QUEUE_STATUS) });
-  if (poliCode) poliCode = String(poliCode).trim().toUpperCase();
   const where = { tanggalberobat };
   if (status) where.status_pendaftaran = status;
-
-  if (user.grupuser !== 'admin') {
-    const assigned = assignedPolies(user);
-    if (poliCode) {
-      assertStaffOwnsPoli(user, poliCode);
-      where.poli = poliCode;
-    } else {
-      where.poli = { in: assigned };
-    }
-  } else if (poliCode) {
-    where.poli = poliCode;
-  }
-
+  // Semua petugas melihat antrean bersama semua poli; poli hanya filter tampilan.
+  if (poliCode) where.poli = String(poliCode).trim().toUpperCase();
   return prisma.pendaftaran.findMany({ where, orderBy: [{ poli: 'asc' }, { noantripoli: 'asc' }], include: queueInclude });
 }
 
-export async function callNext({ poliCode, user }) {
-  if (!poliCode) throw new AppError(400, 'poli wajib diisi');
-  poliCode = String(poliCode).trim().toUpperCase();
-  assertStaffOwnsPoli(user, poliCode);
-  const date = todayDate();
-  const updated = await prisma.$transaction(async (tx) => {
-    const activeQueue = await tx.pendaftaran.findFirst({
-      where: { poli: poliCode, tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.CALLED },
-      select: { tiketreg: true }
-    });
-    if (activeQueue) throw new AppError(409, 'Masih ada antrean yang sedang dipanggil; selesaikan, recall, atau lewati antrean tersebut terlebih dahulu', { tiketreg: activeQueue.tiketreg });
-    const queue = await tx.pendaftaran.findFirst({
-      where: { poli: poliCode, tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.WAITING },
-      orderBy: { noantripoli: 'asc' }, select: { noindex: true, tiketreg: true, kodebooking: true, tanggalberobat: true }
-    });
-    if (!queue) throw new AppError(404, 'Tidak ada antrian menunggu', { code: 'QUEUE_EMPTY' });
-    // Waktu dipanggil, petugas, dan loket dicatat untuk rekap waktu tunggu dan durasi layanan loket.
-    const changed = await tx.pendaftaran.updateMany({
-      where: { noindex: queue.noindex, status_pendaftaran: QUEUE_STATUS.WAITING },
-      data: {
-        status_pendaftaran: QUEUE_STATUS.CALLED,
-        waktu_dipanggil: new Date(),
-        jumlah_panggil: 1,
-        petugas: user?.login ?? null,
-        loket: user?.loket ?? null
+// Panggil Berikutnya (AD #3): tiket menunggu yang diambil paling awal dari semua poli.
+// `poliCode` opsional, hanya dipakai bila petugas sengaja memfilter satu poli.
+export async function callNext({ poliCode = null, user }) {
+  const poli = poliCode ? String(poliCode).trim().toUpperCase() : null;
+  if (poli && !(await prisma.poli.findUnique({ where: { kode_poli: poli }, select: { kode_poli: true } }))) {
+    throw new AppError(404, 'Poli tidak ditemukan');
+  }
+  const loket = nomorLoket(user);
+  const login = user?.login ?? null;
+  const tanggal = jakartaDateString();
+  const date = prismaDate(tanggal);
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const updated = await prisma.$transaction(async (tx) => {
+        // Kunci akun petugas: dua klik bersamaan dari loket yang sama diproses bergiliran,
+        // sehingga yang kedua melihat antrian aktif dari klik pertama.
+        if (login) await tx.$queryRaw`SELECT login FROM \`User\` WHERE login = ${login} FOR UPDATE`;
+        const aktif = await tx.pendaftaran.findFirst({
+          where: {
+            tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.CALLED,
+            OR: [...(loket !== null ? [{ loket }] : []), ...(login ? [{ petugas: login }] : [])]
+          },
+          select: { tiketreg: true }
+        });
+        if (aktif) {
+          throw new AppError(409, 'Masih ada antrean yang sedang dipanggil; selesaikan, recall, atau lewati antrean tersebut terlebih dahulu', { tiketreg: aktif.tiketreg });
+        }
+        // SKIP LOCKED: tiket yang sedang diambil loket lain dilewati, jadi beberapa loket yang menekan
+        // bersamaan langsung mendapat tiket berbeda tanpa saling menunggu atau gagal.
+        const kandidat = poli
+          ? await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' AND poli = ${poli} ORDER BY noindex ASC LIMIT 1 FOR UPDATE SKIP LOCKED`
+          : await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' ORDER BY noindex ASC LIMIT 1 FOR UPDATE SKIP LOCKED`;
+        if (!kandidat.length) throw new AppError(404, 'Tidak ada antrian menunggu', { code: 'QUEUE_EMPTY' });
+        const noindex = Number(kandidat[0].noindex);
+        const queue = await tx.pendaftaran.findUnique({
+          where: { noindex }, select: { noindex: true, tiketreg: true, kodebooking: true, tanggalberobat: true }
+        });
+        // Waktu dipanggil, petugas, dan loket dicatat untuk rekap waktu tunggu dan durasi layanan loket.
+        const changed = await tx.pendaftaran.updateMany({
+          where: { noindex, status_pendaftaran: QUEUE_STATUS.WAITING },
+          data: {
+            status_pendaftaran: QUEUE_STATUS.CALLED,
+            waktu_dipanggil: new Date(),
+            jumlah_panggil: 1,
+            petugas: login,
+            loket
+          }
+        });
+        if (changed.count !== 1) throw new AppError(409, 'Antrian baru saja diproses petugas lain; silakan ulangi');
+        await catatTask(tx, queue.kodebooking, TASK.DIPANGGIL);
+        return queue;
+      }, { maxWait: 10000, timeout: 10000 });
+      return actionResult(await fetchQueue(updated.tiketreg, updated.tanggalberobat), 'call');
+    } catch (error) {
+      // Cadangan bila database tetap melaporkan konflik/deadlock: ulangi dengan jeda singkat.
+      if (error.code === 'P2034' && attempt < 3) {
+        await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
+        continue;
       }
-    });
-    if (changed.count !== 1) throw new AppError(409, 'Antrian baru saja diproses petugas lain; silakan ulangi');
-    await catatTask(tx, queue.kodebooking, TASK.DIPANGGIL);
-    return queue;
-  }, { isolationLevel: 'Serializable' });
-  return actionResult(await fetchQueue(updated.tiketreg, updated.tanggalberobat), 'call');
+      throw error;
+    }
+  }
 }
 
 export async function recall(tiketreg, user, date = todayDate()) {
   const queue = await fetchQueue(tiketreg, date);
-  assertStaffOwnsPoli(user, queue.poli);
+  assertMilikLoket(queue, user);
   assertQueueStatus(queue.status_pendaftaran, QUEUE_STATUS.CALLED, 'Hanya antrian berstatus called yang dapat dipanggil ulang');
   // Status tetap called; hanya jumlah panggilan yang bertambah.
   const changed = await prisma.pendaftaran.updateMany({
@@ -213,7 +246,7 @@ export async function recall(tiketreg, user, date = todayDate()) {
 
 export async function skip(tiketreg, user, date = todayDate()) {
   const queue = await fetchQueue(tiketreg, date);
-  assertStaffOwnsPoli(user, queue.poli);
+  assertMilikLoket(queue, user);
   assertQueueStatus(queue.status_pendaftaran, QUEUE_STATUS.CALLED, 'Antrian hanya dapat dilewati setelah dipanggil');
   const changed = await prisma.pendaftaran.updateMany({
     where: { noindex: queue.noindex, status_pendaftaran: QUEUE_STATUS.CALLED },
@@ -225,7 +258,7 @@ export async function skip(tiketreg, user, date = todayDate()) {
 
 export async function finish(tiketreg, user, date = todayDate()) {
   const queue = await fetchQueue(tiketreg, date);
-  assertStaffOwnsPoli(user, queue.poli);
+  assertMilikLoket(queue, user);
   assertQueueStatus(queue.status_pendaftaran, QUEUE_STATUS.CALLED, 'Antrian belum dipanggil / tidak sedang dilayani');
   await prisma.$transaction(async (tx) => {
     const changed = await tx.pendaftaran.updateMany({

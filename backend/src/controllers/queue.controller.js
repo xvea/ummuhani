@@ -25,13 +25,12 @@ export async function list(req, res) {
   return ok(res, await service.listQueues({
     poliCode: req.query.poli,
     status: req.query.status,
-    date: req.query.tanggal,
-    user: req.user
+    date: req.query.tanggal
   }));
 }
 
 export async function callNext(req, res) {
-  const result = await service.callNext({ poliCode: req.body.poli, user: req.user });
+  const result = await service.callNext({ poliCode: req.body?.poli || null, user: req.user });
   broadcast(req, result);
   return ok(res, result.queue);
 }
