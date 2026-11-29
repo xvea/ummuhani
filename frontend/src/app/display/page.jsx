@@ -2,6 +2,7 @@
 
 import api from '@/lib/api'
 import { createKioskSocket } from '@/lib/socket'
+import { speakIndonesianTts } from '@/lib/tts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 const POLI_THEMES = [
@@ -80,58 +81,15 @@ export default function DisplayPage() {
     audioEnabledRef.current = audioEnabled
   }, [audioEnabled])
 
-  const logAudioError = useCallback(async (message, code = 'AUDIO_TTS_ERROR', extra = {}) => {
-    try {
-      await api.post('/logs/audio-error', {
-        message: String(message).slice(0, 500),
-        code,
-        page: '/display',
-        ...extra,
-      })
-    } catch {
-      // Abaikan jika logging gagal agar tidak mengganggu tampilan
-    }
+  const speakAnnouncement = useCallback((payload) => {
+    if (!audioEnabledRef.current || !payload?.text) return
+    speakIndonesianTts(payload.text, {
+      page: '/display',
+      poli: payload.poli,
+      tiketreg: payload.tiketreg,
+      onBlocked: () => setAudioBlocked(true),
+    })
   }, [])
-
-  const speakAnnouncement = useCallback(
-    (payload) => {
-      if (!audioEnabledRef.current) return
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        setAudioBlocked(true)
-        logAudioError('Browser tidak mendukung Web Speech API (speechSynthesis)', 'TTS_UNSUPPORTED', {
-          poli: payload?.poli,
-          tiketreg: payload?.tiketreg,
-        })
-        return
-      }
-
-      try {
-        window.speechSynthesis.cancel()
-        const utterance = new SpeechSynthesisUtterance(payload.text)
-        utterance.lang = 'id-ID'
-        utterance.rate = 0.95
-        utterance.pitch = 1
-        utterance.onerror = (event) => {
-          const errType = event?.error || 'unknown'
-          if (errType === 'not-allowed' || errType === 'audio-busy') {
-            setAudioBlocked(true)
-          }
-          logAudioError(`SpeechSynthesis error: ${errType}`, 'TTS_PLAYBACK_ERROR', {
-            poli: payload?.poli,
-            tiketreg: payload?.tiketreg,
-          })
-        }
-        window.speechSynthesis.speak(utterance)
-      } catch (err) {
-        setAudioBlocked(true)
-        logAudioError(err?.message || 'Gagal memutar suara TTS', 'TTS_EXCEPTION', {
-          poli: payload?.poli,
-          tiketreg: payload?.tiketreg,
-        })
-      }
-    },
-    [logAudioError]
-  )
 
   const unlockAudio = () => {
     setAudioEnabled(true)

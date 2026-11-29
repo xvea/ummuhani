@@ -7,10 +7,11 @@ const AUTO_REDIRECT_SECONDS = 15
 
 function formatIndonesianDateTime(ticket) {
   const dateSource = ticket?.task?.task1 || ticket?.tanggalberobat || ticket?.tanggal_lokal
-  const dateObj = dateSource ? new Date(dateSource) : new Date()
-  const validDate = Number.isNaN(dateObj.getTime()) ? new Date() : dateObj
+  if (!dateSource) return ''
+  const dateObj = new Date(dateSource)
+  if (Number.isNaN(dateObj.getTime())) return ''
 
-  const datePart = validDate.toLocaleDateString('id-ID', {
+  const datePart = dateObj.toLocaleDateString('id-ID', {
     timeZone: 'Asia/Jakarta',
     weekday: 'long',
     day: 'numeric',
@@ -22,7 +23,7 @@ function formatIndonesianDateTime(ticket) {
   if (ticket?.jamdatang) {
     timePart = String(ticket.jamdatang).slice(0, 5)
   } else {
-    timePart = validDate
+    timePart = dateObj
       .toLocaleTimeString('id-ID', {
         timeZone: 'Asia/Jakarta',
         hour: '2-digit',
