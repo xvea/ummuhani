@@ -233,7 +233,6 @@ export async function finish(tiketreg, user, date = todayDate()) {
       data: { status_pendaftaran: QUEUE_STATUS.DONE }
     });
     if (changed.count !== 1) throw new AppError(409, 'Status antrian berubah; muat ulang data dan coba lagi');
-    await catatTask(tx, queue.kodebooking, TASK.SELESAI);
     await catatTask(tx, queue.kodebooking, TASK.SELESAI_DI_LOKET);
   });
   return actionResult(await fetchQueue(tiketreg, date), 'done');

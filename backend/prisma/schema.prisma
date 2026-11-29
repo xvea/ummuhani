@@ -133,8 +133,8 @@ model Pendaftaran {
   @@map("Pendaftaran")
 }
 
-// task1 = tiket diambil, task2 = selesai didaftarkan di loket.
-// task3-task7 (poli, dokter, farmasi) disiapkan untuk integrasi dengan sistem RS.
+// Kode task mengikuti aturan BPJS/Kemenkes: task1 = tiket diambil, task2 = dipanggil ke loket,
+// task3 = selesai di loket. task4-task7 (poli, dokter, farmasi) diisi SIMRS rumah sakit saat integrasi.
 model TaskAntrian {
   kodebooking String    @id @db.VarChar(50)
   tanggal     DateTime  @db.Date

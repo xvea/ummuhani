@@ -32,8 +32,8 @@ SELECT
   t.\`task5\`,
   t.\`task6\`,
   t.\`task7\`,
-  TIMESTAMPDIFF(SECOND, t.\`task1\`, COALESCE(t.\`task3\`, p.\`waktu_dipanggil\`)) AS \`durasi_tunggu_detik\`,
-  TIMESTAMPDIFF(SECOND, COALESCE(t.\`task3\`, p.\`waktu_dipanggil\`), COALESCE(t.\`task5\`, t.\`task2\`)) AS \`durasi_pelayanan_detik\`
+  TIMESTAMPDIFF(SECOND, t.\`task1\`, COALESCE(t.\`task2\`, p.\`waktu_dipanggil\`)) AS \`durasi_tunggu_detik\`,
+  TIMESTAMPDIFF(SECOND, COALESCE(t.\`task2\`, p.\`waktu_dipanggil\`), t.\`task3\`) AS \`durasi_pelayanan_detik\`
 FROM \`Pendaftaran\` AS p
 LEFT JOIN \`Poli\` AS po ON po.\`kode_poli\` = p.\`poli\`
 LEFT JOIN \`Task_Antrian\` AS t ON t.\`kodebooking\` = p.\`kodebooking\``,
@@ -70,9 +70,9 @@ AFTER INSERT ON \`Pendaftaran\`
 FOR EACH ROW
 BEGIN
   INSERT INTO \`Task_Antrian\` (\`kodebooking\`, \`tanggal\`, \`task1\`)
-  VALUES (NEW.\`kodebooking\`, NEW.\`tanggalberobat\`, NOW(3))
+  VALUES (NEW.\`kodebooking\`, NEW.\`tanggalberobat\`, UTC_TIMESTAMP(3))
   ON DUPLICATE KEY UPDATE
-    \`task1\` = COALESCE(\`task1\`, NOW(3));
+    \`task1\` = COALESCE(\`task1\`, UTC_TIMESTAMP(3));
 END`,
 
   `DROP TRIGGER IF EXISTS \`trg_log_status_pendaftaran\``,
@@ -82,24 +82,14 @@ AFTER UPDATE ON \`Pendaftaran\`
 FOR EACH ROW
 BEGIN
   IF NEW.\`status_pendaftaran\` <> OLD.\`status_pendaftaran\` THEN
-    IF NEW.\`status_pendaftaran\` IN ('verified', 'Diverifikasi') THEN
+    IF NEW.\`status_pendaftaran\` IN ('called', 'Dipanggil') THEN
       INSERT INTO \`Task_Antrian\` (\`kodebooking\`, \`tanggal\`, \`task2\`)
-      VALUES (NEW.\`kodebooking\`, NEW.\`tanggalberobat\`, NOW(3))
-      ON DUPLICATE KEY UPDATE \`task2\` = COALESCE(\`task2\`, NOW(3));
-    ELSEIF NEW.\`status_pendaftaran\` IN ('called', 'Dipanggil') THEN
-      INSERT INTO \`Task_Antrian\` (\`kodebooking\`, \`tanggal\`, \`task3\`)
-      VALUES (NEW.\`kodebooking\`, NEW.\`tanggalberobat\`, NOW(3))
-      ON DUPLICATE KEY UPDATE \`task3\` = COALESCE(\`task3\`, NOW(3));
-    ELSEIF NEW.\`status_pendaftaran\` IN ('serving', 'Sedang Dilayani') THEN
-      INSERT INTO \`Task_Antrian\` (\`kodebooking\`, \`tanggal\`, \`task4\`)
-      VALUES (NEW.\`kodebooking\`, NEW.\`tanggalberobat\`, NOW(3))
-      ON DUPLICATE KEY UPDATE \`task4\` = COALESCE(\`task4\`, NOW(3));
+      VALUES (NEW.\`kodebooking\`, NEW.\`tanggalberobat\`, UTC_TIMESTAMP(3))
+      ON DUPLICATE KEY UPDATE \`task2\` = COALESCE(\`task2\`, UTC_TIMESTAMP(3));
     ELSEIF NEW.\`status_pendaftaran\` IN ('done', 'Selesai') THEN
-      INSERT INTO \`Task_Antrian\` (\`kodebooking\`, \`tanggal\`, \`task2\`, \`task5\`)
-      VALUES (NEW.\`kodebooking\`, NEW.\`tanggalberobat\`, NOW(3), NOW(3))
-      ON DUPLICATE KEY UPDATE
-        \`task2\` = COALESCE(\`task2\`, NOW(3)),
-        \`task5\` = COALESCE(\`task5\`, NOW(3));
+      INSERT INTO \`Task_Antrian\` (\`kodebooking\`, \`tanggal\`, \`task3\`)
+      VALUES (NEW.\`kodebooking\`, NEW.\`tanggalberobat\`, UTC_TIMESTAMP(3))
+      ON DUPLICATE KEY UPDATE \`task3\` = COALESCE(\`task3\`, UTC_TIMESTAMP(3));
     END IF;
   END IF;
 END`

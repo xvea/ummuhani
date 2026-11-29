@@ -5,8 +5,9 @@
 -- ============================================================================
 -- 1. VIEW: vw_rekap_antrian_harian (US-036)
 -- ============================================================================
--- Durasi tunggu   = task1 -> task3 (fallback ke waktu_dipanggil)
--- Durasi pelayanan = task3 (fallback waktu_dipanggil) -> task5 (fallback task2)
+-- Kode task mengikuti aturan BPJS/Kemenkes: task1 ambil tiket, task2 dipanggil ke loket, task3 selesai di loket.
+-- Durasi tunggu    = task1 -> task2 (cadangan: waktu_dipanggil)
+-- Durasi pelayanan = task2 (cadangan: waktu_dipanggil) -> task3 (pelayanan di loket)
 CREATE OR REPLACE VIEW `vw_rekap_antrian_harian` AS
 SELECT
   p.`noindex`,
@@ -32,8 +33,8 @@ SELECT
   t.`task5`,
   t.`task6`,
   t.`task7`,
-  TIMESTAMPDIFF(SECOND, t.`task1`, COALESCE(t.`task3`, p.`waktu_dipanggil`)) AS `durasi_tunggu_detik`,
-  TIMESTAMPDIFF(SECOND, COALESCE(t.`task3`, p.`waktu_dipanggil`), COALESCE(t.`task5`, t.`task2`)) AS `durasi_pelayanan_detik`
+  TIMESTAMPDIFF(SECOND, t.`task1`, COALESCE(t.`task2`, p.`waktu_dipanggil`)) AS `durasi_tunggu_detik`,
+  TIMESTAMPDIFF(SECOND, COALESCE(t.`task2`, p.`waktu_dipanggil`), t.`task3`) AS `durasi_pelayanan_detik`
 FROM `Pendaftaran` AS p
 LEFT JOIN `Poli` AS po ON po.`kode_poli` = p.`poli`
 LEFT JOIN `Task_Antrian` AS t ON t.`kodebooking` = p.`kodebooking`;
@@ -75,6 +76,10 @@ CREATE EVENT `ev_reset_antrean_harian`
 -- ============================================================================
 -- 4. TRIGGERS: trg_log_insert_pendaftaran & trg_log_status_pendaftaran (US-038)
 -- ============================================================================
+-- Waktu dicatat dalam UTC (UTC_TIMESTAMP) karena aplikasi (Prisma) menyimpan dan membaca DateTime sebagai UTC.
+-- Backend juga mencatat waktu yang sama; keduanya hanya mengisi kolom yang masih kosong,
+-- sehingga sistem tetap berjalan bila server database tidak mengizinkan trigger.
+-- waiting -> called : task2 (dipanggil ke loket); called -> done : task3 (selesai di loket).
 DROP TRIGGER IF EXISTS `trg_log_insert_pendaftaran`;
 DELIMITER //
 CREATE TRIGGER `trg_log_insert_pendaftaran`
@@ -82,9 +87,9 @@ AFTER INSERT ON `Pendaftaran`
 FOR EACH ROW
 BEGIN
   INSERT INTO `Task_Antrian` (`kodebooking`, `tanggal`, `task1`)
-  VALUES (NEW.`kodebooking`, NEW.`tanggalberobat`, NOW(3))
+  VALUES (NEW.`kodebooking`, NEW.`tanggalberobat`, UTC_TIMESTAMP(3))
   ON DUPLICATE KEY UPDATE
-    `task1` = COALESCE(`task1`, NOW(3));
+    `task1` = COALESCE(`task1`, UTC_TIMESTAMP(3));
 END //
 DELIMITER ;
 
@@ -95,24 +100,14 @@ AFTER UPDATE ON `Pendaftaran`
 FOR EACH ROW
 BEGIN
   IF NEW.`status_pendaftaran` <> OLD.`status_pendaftaran` THEN
-    IF NEW.`status_pendaftaran` IN ('verified', 'Diverifikasi') THEN
+    IF NEW.`status_pendaftaran` IN ('called', 'Dipanggil') THEN
       INSERT INTO `Task_Antrian` (`kodebooking`, `tanggal`, `task2`)
-      VALUES (NEW.`kodebooking`, NEW.`tanggalberobat`, NOW(3))
-      ON DUPLICATE KEY UPDATE `task2` = COALESCE(`task2`, NOW(3));
-    ELSEIF NEW.`status_pendaftaran` IN ('called', 'Dipanggil') THEN
-      INSERT INTO `Task_Antrian` (`kodebooking`, `tanggal`, `task3`)
-      VALUES (NEW.`kodebooking`, NEW.`tanggalberobat`, NOW(3))
-      ON DUPLICATE KEY UPDATE `task3` = COALESCE(`task3`, NOW(3));
-    ELSEIF NEW.`status_pendaftaran` IN ('serving', 'Sedang Dilayani') THEN
-      INSERT INTO `Task_Antrian` (`kodebooking`, `tanggal`, `task4`)
-      VALUES (NEW.`kodebooking`, NEW.`tanggalberobat`, NOW(3))
-      ON DUPLICATE KEY UPDATE `task4` = COALESCE(`task4`, NOW(3));
+      VALUES (NEW.`kodebooking`, NEW.`tanggalberobat`, UTC_TIMESTAMP(3))
+      ON DUPLICATE KEY UPDATE `task2` = COALESCE(`task2`, UTC_TIMESTAMP(3));
     ELSEIF NEW.`status_pendaftaran` IN ('done', 'Selesai') THEN
-      INSERT INTO `Task_Antrian` (`kodebooking`, `tanggal`, `task2`, `task5`)
-      VALUES (NEW.`kodebooking`, NEW.`tanggalberobat`, NOW(3), NOW(3))
-      ON DUPLICATE KEY UPDATE
-        `task2` = COALESCE(`task2`, NOW(3)),
-        `task5` = COALESCE(`task5`, NOW(3));
+      INSERT INTO `Task_Antrian` (`kodebooking`, `tanggal`, `task3`)
+      VALUES (NEW.`kodebooking`, NEW.`tanggalberobat`, UTC_TIMESTAMP(3))
+      ON DUPLICATE KEY UPDATE `task3` = COALESCE(`task3`, UTC_TIMESTAMP(3));
     END IF;
   END IF;
 END //

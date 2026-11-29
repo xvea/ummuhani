@@ -1,15 +1,15 @@
 import { AppError } from '../utils/http.js';
 
-// task1 = tiket diambil di Kiosk, task2 = verifikasi / selesai loket,
-// task3 = dipanggil, task4 = sedang dilayani, task5 = selesai pelayanan.
-// task6-task7 (farmasi) disiapkan untuk integrasi dengan sistem RS.
+// Kode task mengikuti aturan waktu pelayanan antrean BPJS/Kemenkes (berlaku untuk pasien Umum dan BPJS):
+// task1 = tiket diambil di Kiosk (mulai tunggu admisi),
+// task2 = dipanggil ke loket (akhir tunggu admisi / mulai layan admisi),
+// task3 = selesai di loket (akhir layan admisi / mulai tunggu poli).
+// task4-task7 (poli, dokter, farmasi) diisi SIMRS rumah sakit saat integrasi.
+// Antrian yang dilewati berstatus skipped (dikirim sebagai task 99 ke BPJS saat integrasi).
 export const TASK = Object.freeze({
   TIKET_DIAMBIL: 1,
-  VERIFIKASI: 2,
-  SELESAI_DI_LOKET: 2,
-  DIPANGGIL: 3,
-  DILAYANI: 4,
-  SELESAI: 5
+  DIPANGGIL: 2,
+  SELESAI_DI_LOKET: 3
 });
 
 const TASK_FIELDS = Object.freeze({
