@@ -13,7 +13,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
 }))
 
-vi.mock('@/lib/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  default: { get: vi.fn(), post: vi.fn() },
+}))
 vi.mock('@/lib/socket', () => ({
   createKioskSocket: () => ({
     emit: vi.fn(),
@@ -132,6 +135,38 @@ describe('Kerangka dashboard Petugas Loket', () => {
       expect(api.get).toHaveBeenCalledWith('/pasien/000001')
       expect(screen.getByText('Budi Santoso')).toBeTruthy()
     })
+  })
+})
+
+describe('Sesi berakhir di halaman Petugas', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('Panel Loket tidak menulis error merah saat sesi berakhir (401), tetapi tetap menulis error lain', async () => {
+    vi.stubGlobal('location', { ...window.location, pathname: '/dashboard/petugas', assign: vi.fn() })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.get.mockImplementation((url) =>
+      url === '/auth/me'
+        ? Promise.resolve({ data: { success: true, data: petugas } })
+        : Promise.reject({ response: { status: 401 }, config: { url } })
+    )
+    const { unmount } = render(<PanelLoketPage />)
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/antrian'))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(error.mock.calls.some(([pesan]) => String(pesan).includes('Gagal memuat daftar antrian loket'))).toBe(false)
+    unmount()
+
+    api.get.mockImplementation((url) =>
+      url === '/auth/me'
+        ? Promise.resolve({ data: { success: true, data: petugas } })
+        : Promise.reject({ response: { status: 500 }, config: { url } })
+    )
+    render(<PanelLoketPage />)
+    await waitFor(() =>
+      expect(error.mock.calls.some(([pesan]) => String(pesan).includes('Gagal memuat daftar antrian loket'))).toBe(true)
+    )
   })
 })
 
