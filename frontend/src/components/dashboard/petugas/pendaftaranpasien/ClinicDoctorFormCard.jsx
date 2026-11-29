@@ -2,13 +2,13 @@
 
 export default function ClinicDoctorFormCard({ form, polies, onChange }) {
   return (
-    <div className="rounded-3xl border border-white bg-white/95 p-6 shadow-sm">
+    <div className="kotak-timbul rounded-3xl p-6">
       <div className="mb-5 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <span className="h-5 w-1.5 rounded-full bg-sky-700" />
           <h2 className="text-base font-black text-slate-800">Tujuan Klinik & Dokter</h2>
         </div>
-        <span className="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">UNIT & PEMBAYARAN</span>
+        <span className="text-xs font-extrabold tracking-wider text-slate-600 uppercase">UNIT & PEMBAYARAN</span>
       </div>
 
       <div className="space-y-4">
@@ -19,10 +19,10 @@ export default function ClinicDoctorFormCard({ form, polies, onChange }) {
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label
-              className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border p-3.5 transition ${
+              className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border-[1.5px] p-3.5 transition ${
                 form.jenisPenjamin === 'BPJS'
-                  ? 'border-emerald-600 bg-emerald-50/70'
-                  : 'border-slate-200 bg-slate-50 hover:bg-white'
+                  ? 'border-emerald-600 bg-emerald-50 shadow-[0_2px_0_rgba(13,99,27,0.3)]'
+                  : 'border-slate-300 bg-white hover:bg-slate-50'
               }`}
             >
               <input
@@ -35,15 +35,15 @@ export default function ClinicDoctorFormCard({ form, polies, onChange }) {
               />
               <div>
                 <span className="block text-xs font-black text-slate-800">BPJS Kesehatan</span>
-                <span className="block text-[10px] font-medium text-slate-500">Hak Kelas • Rujukan Faskes 1</span>
+                <span className="block text-xs font-medium text-slate-500">Hak Kelas • Rujukan Faskes 1</span>
               </div>
             </label>
 
             <label
-              className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border p-3.5 transition ${
+              className={`flex cursor-pointer items-start gap-2.5 rounded-2xl border-[1.5px] p-3.5 transition ${
                 form.jenisPenjamin === 'Umum'
-                  ? 'border-sky-600 bg-sky-50/70'
-                  : 'border-slate-200 bg-slate-50 hover:bg-white'
+                  ? 'border-sky-600 bg-sky-50 shadow-[0_2px_0_rgba(0,90,138,0.3)]'
+                  : 'border-slate-300 bg-white hover:bg-slate-50'
               }`}
             >
               <input
@@ -56,7 +56,7 @@ export default function ClinicDoctorFormCard({ form, polies, onChange }) {
               />
               <div>
                 <span className="block text-xs font-black text-slate-800">Pasien Umum</span>
-                <span className="block text-[10px] font-medium text-slate-500">Mandiri / Tunai / QRIS</span>
+                <span className="block text-xs font-medium text-slate-500">Mandiri / Tunai / QRIS</span>
               </div>
             </label>
           </div>
@@ -70,7 +70,7 @@ export default function ClinicDoctorFormCard({ form, polies, onChange }) {
           <select
             value={form.poli}
             onChange={(e) => onChange('poli', e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-600 focus:bg-white"
+            className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
           >
             <option value="">-- Pilih Poliklinik --</option>
             {polies.map((p) => (
@@ -87,7 +87,7 @@ export default function ClinicDoctorFormCard({ form, polies, onChange }) {
           <select
             value={form.dokter}
             onChange={(e) => onChange('dokter', e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-600 focus:bg-white"
+            className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
           >
             <option value="">Dokter Jaga Poliklinik (Otomatis)</option>
             <option value="dr. Farhan, Sp.PD — Praktek: 08:00">dr. Farhan, Sp.PD — Praktek: 08:00</option>
@@ -103,7 +103,7 @@ export default function ClinicDoctorFormCard({ form, polies, onChange }) {
             type="date"
             value={form.tanggalBerobat}
             onChange={(e) => onChange('tanggalBerobat', e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-600 focus:bg-white"
+            className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
           />
         </div>
 
@@ -117,14 +117,8 @@ export default function ClinicDoctorFormCard({ form, polies, onChange }) {
             value={form.keterangan}
             onChange={(e) => onChange('keterangan', e.target.value)}
             placeholder="Catatan keluhan awal atau nomor rujukan Faskes 1..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-600 focus:bg-white"
+            className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
           />
-        </div>
-
-        {/* Status SEP Bridging */}
-        <div className="flex items-center justify-between rounded-2xl border border-sky-100 bg-sky-50/70 px-4 py-3 text-xs">
-          <span className="font-semibold text-slate-700">Status SEP Bridging: Siap dicetak langsung</span>
-          <span className="rounded-full bg-[#0D631B] px-3 py-1 text-[10px] font-extrabold text-white">Auto-Bridged</span>
         </div>
       </div>
     </div>

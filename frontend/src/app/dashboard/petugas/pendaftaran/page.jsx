@@ -149,7 +149,7 @@ export default function PendaftaranPasienPage() {
       setFeedback({
         type: 'success',
         message: shouldPrint
-          ? 'Data pendaftaran tersimpan dan bukti pendaftaran / SEP siap dicetak.'
+          ? 'Data pendaftaran tersimpan dan bukti pendaftaran siap dicetak.'
           : 'Data pendaftaran pasien berhasil disimpan.',
       })
 
@@ -204,7 +204,7 @@ export default function PendaftaranPasienPage() {
       )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <PatientIdentityFormCard form={form} todayIso={todayIso} onChange={handleFieldChange} />
+        <PatientIdentityFormCard form={form} todayIso={todayIso} onChange={handleFieldChange} mode={mode} />
         <ClinicDoctorFormCard form={form} polies={polies} onChange={handleFieldChange} />
       </div>
 
