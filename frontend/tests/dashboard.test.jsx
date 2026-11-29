@@ -287,3 +287,68 @@ describe('Aturan menu', () => {
     expect(formatLoket(null)).toBeNull()
   })
 })
+
+describe('Tampilan Pendaftaran Pasien (Chat 6)', () => {
+  function apiPendaftaran() {
+    api.get.mockImplementation((url) => {
+      if (url === '/auth/me') return Promise.resolve({ data: { success: true, data: petugas } })
+      if (url === '/poli') {
+        return Promise.resolve({ data: { success: true, data: [{ kode_poli: 'UMUM', poli: 'Poli Umum', aktifonline: 1 }] } })
+      }
+      return Promise.resolve({ data: { success: true, data: [] } })
+    })
+  }
+
+  function tampilkan() {
+    apiPendaftaran()
+    return render(
+      <DashboardShell role="petugas">
+        <PendaftaranPasienPage />
+      </DashboardShell>
+    )
+  }
+
+  it('tidak menampilkan tulisan sistem luar (SEP, Bridging, VClaim, Dukcapil, SatuSehat, PCare)', async () => {
+    const { container } = tampilkan()
+    await waitFor(() => expect(screen.getByText(/Selamat bertugas|Pendaftaran Pasien & Validasi Berkas/)).toBeTruthy())
+    for (const mode of ['Pasien Lama', 'Pasien Baru']) {
+      fireEvent.click(screen.getByRole('tab', { name: new RegExp(mode) }))
+      const teks = container.textContent
+      for (const kata of [/\bSEP\b/, /Bridg/i, /VClaim/i, /Dukcapil/i, /SatuSehat/i, /PCare/i, /SIMRS/i]) {
+        expect(teks).not.toMatch(kata)
+      }
+    }
+    expect(screen.getByRole('button', { name: /Simpan & Cetak Bukti Pendaftaran/ })).toBeTruthy()
+  })
+
+  it('tab Pasien Lama menampilkan kotak cari, tab Pasien Baru menampilkan formulir registrasi dengan No. RM otomatis', () => {
+    tampilkan()
+    const tabLama = screen.getByRole('tab', { name: /Pasien Lama/ })
+    const tabBaru = screen.getByRole('tab', { name: /Pasien Baru/ })
+    expect(tabLama.getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByPlaceholderText(/Masukkan No\. RM pasien/i)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Data Identitas Pasien Lama' })).toBeTruthy()
+
+    fireEvent.click(tabBaru)
+    expect(tabBaru.getAttribute('aria-selected')).toBe('true')
+    expect(tabLama.getAttribute('aria-selected')).toBe('false')
+    expect(screen.queryByPlaceholderText(/Masukkan No\. RM pasien/i)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Formulir Registrasi Pasien Baru' })).toBeTruthy()
+    expect(screen.getByText('Dibuat otomatis saat disimpan')).toBeTruthy()
+    // warna tab aktif berbeda: hijau untuk Pasien Lama, biru untuk Pasien Baru
+    expect(tabBaru.className).toContain('bg-[#005A8A]')
+    fireEvent.click(tabLama)
+    expect(tabLama.className).toContain('bg-[#0D631B]')
+  })
+
+  it('footer menjelaskan tiket yang sedang dilayani, loket, dan nama petugas (U16)', async () => {
+    tampilkan()
+    await waitFor(() => {
+      const label = screen.getAllByText('Tiket yang sedang dilayani:')
+      expect(label.length).toBeGreaterThan(0)
+      const footer = label.at(-1).closest('p')
+      expect(footer.textContent).toMatch(/Loket 01/)
+      expect(footer.textContent).toMatch(/Petugas: Siti Aminah/)
+    })
+  })
+})
