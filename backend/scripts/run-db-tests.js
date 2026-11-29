@@ -26,6 +26,8 @@ if (process.env.SKIP_MIGRATE !== 'true') {
   console.log(`Menyiapkan database tes ${dbName} ...`);
   const migrate = run([prismaCli, 'migrate', 'deploy']);
   if (migrate.status !== 0) process.exit(migrate.status ?? 1);
+  const objects = run(['scripts/apply-db-objects.js']);
+  if (objects.status !== 0) process.exit(objects.status ?? 1);
 }
 
 const result = run(['--test', '--test-concurrency=1', 'tests/db/*.test.js']);

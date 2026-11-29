@@ -16,6 +16,7 @@
     "prisma:pull": "prisma db pull",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
+    "db:objects": "node scripts/apply-db-objects.js",
     "db:seed": "node scripts/seed.js",
     "admin:create": "node scripts/create-admin.js"
   },
