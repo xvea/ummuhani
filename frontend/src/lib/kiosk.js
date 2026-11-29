@@ -75,6 +75,35 @@ export function teksDokterKartu(poli, jam = jamWib()) {
   return { nama, jam: `${utama.jam_mulai}–${utama.jam_selesai}` }
 }
 
+// Jenis ikon kartu poli di Kiosk, ditentukan dari nama poli yang dibuat Admin. Setiap poli punya ikon sendiri agar
+// pasien (termasuk lansia) mudah mengenali tujuannya; poli yang tidak dikenali memakai ikon cadangan.
+// Urutan pengecekan penting: "Bedah Umum" harus terbaca bedah, bukan umum; "Penyakit Dalam" bukan "umum".
+const POLA_IKON_POLI = [
+  ['anak', /anak|pediatri/],
+  ['kandungan', /kandungan|obgyn|obsgyn|kebidanan|\bkia\b/],
+  ['gigi', /gigi|mulut|dental/],
+  ['mata', /mata|optalmo|oftalmo/],
+  ['tht', /\btht\b|telinga|hidung|tenggorok/],
+  ['jantung', /jantung|kardio/],
+  ['paru', /paru|pulmo|respira/],
+  ['saraf', /saraf|syaraf|neuro/],
+  ['kulit', /kulit|kelamin|dermato/],
+  ['tulang', /orto|tulang/],
+  ['bedah', /bedah|operasi/],
+  ['jiwa', /jiwa|psikiatri|psikolog/],
+  ['urologi', /urolog|ginjal|hemodialisa/],
+  ['rehab', /rehab|fisio/],
+  ['gizi', /gizi/],
+  ['dalam', /penyakit dalam|interna/],
+  ['umum', /umum/],
+]
+
+export function jenisIkonPoli(namaPoli = '') {
+  const nama = String(namaPoli).toLowerCase()
+  const cocok = POLA_IKON_POLI.find(([, pola]) => pola.test(nama))
+  return cocok ? cocok[0] : 'lainnya'
+}
+
 // Tiket terakhir disimpan untuk halaman tiket (Kiosk 3), beserta waktu simpan agar tiket lama tidak tampil lagi.
 export const KUNCI_TIKET_KIOSK = 'kiosk_last_ticket'
 

@@ -24,7 +24,13 @@ export default function ModalPoliTidakTersedia({ poli, jenis, pesan, jam, onTutu
   const penuh = jenis === 'penuh'
   const alasan = poli ? alasanTidakTersedia(poli, jam) : null
   const jadwal = poli ? jadwalUtama(poli, jam) : null
-  const judul = penuh ? 'KUOTA ANTRIAN PENUH' : jenis === 'tutup' ? 'POLIKLINIK SEDANG TUTUP' : 'TIDAK DAPAT MENGAMBIL ANTRIAN'
+  const judul = penuh
+    ? 'KUOTA ANTRIAN PENUH'
+    : jenis === 'tutup'
+      ? 'POLIKLINIK SEDANG TUTUP'
+      : jenis === 'terputus'
+        ? 'KIOSK SEDANG TERPUTUS'
+        : 'TIDAK DAPAT MENGAMBIL ANTRIAN'
 
   return (
     <div
@@ -33,7 +39,7 @@ export default function ModalPoliTidakTersedia({ poli, jenis, pesan, jam, onTutu
       aria-modal="true"
       aria-labelledby="judul-poli-tidak-tersedia"
     >
-      <div className="animate-pesan-masuk w-full max-w-xl rounded-[28px] border-2 border-slate-300 bg-white px-10 py-8 text-center shadow-2xl">
+      <div className="animate-pesan-masuk kotak-timbul timbul-amber w-full max-w-xl rounded-[28px] px-10 py-8 text-center">
         <div className="mx-auto mb-5 h-1.5 w-16 rounded-full bg-[#964900]" />
         <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#FFDCC3] text-[#964900]">
           <svg className="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -41,13 +47,13 @@ export default function ModalPoliTidakTersedia({ poli, jenis, pesan, jam, onTutu
             <path d="M12 7v5l3 2" />
           </svg>
         </div>
-        <span className="inline-block rounded-full bg-[#FFDCC3]/70 px-4 py-1 text-xs font-bold tracking-wider text-[#2F1500] uppercase">
-          Status Layanan Klinik
+        <span className="inline-block rounded-full bg-[#FFDCC3]/70 px-4 py-1 text-sm font-bold tracking-wider text-[#2F1500] uppercase">
+          {jenis === 'terputus' ? 'Status Koneksi Kiosk' : 'Status Layanan Klinik'}
         </span>
         <h3 id="judul-poli-tidak-tersedia" className="mt-3 text-3xl font-black tracking-tight text-[#111C2D]">
           {judul}
         </h3>
-        <p className="mt-3 text-base font-medium text-[#334155]">
+        <p className="mt-3 text-lg font-medium text-[#334155]">
           {pesan || (
             <>
               Mohon maaf, <strong className="font-bold text-[#964900]">{poli?.poli}</strong> saat ini belum menerima
@@ -65,14 +71,14 @@ export default function ModalPoliTidakTersedia({ poli, jenis, pesan, jam, onTutu
               </svg>
             </div>
             <div>
-              <p className="text-xs font-bold tracking-wider text-[#334155] uppercase">Jadwal praktek hari ini</p>
-              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xl font-extrabold text-[#0D631B]">
+              <p className="text-sm font-bold tracking-wider text-[#334155] uppercase">Jadwal praktek hari ini</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-extrabold text-[#0D631B]">
                 Pukul {jadwal.jam_mulai} – {jadwal.jam_selesai} WIB
                 {!jadwal.hadir && (
-                  <span className="rounded bg-[#FFDAD6] px-2 py-0.5 text-xs font-bold text-[#93000A]">TIDAK HADIR</span>
+                  <span className="rounded bg-[#FFDAD6] px-2 py-0.5 text-sm font-bold text-[#93000A]">TIDAK HADIR</span>
                 )}
               </p>
-              <p className="text-sm text-[#334155]">
+              <p className="text-base text-[#334155]">
                 Dokter: <strong className="font-bold text-[#111C2D]">{jadwal.namadokter}</strong>
                 {jadwal.spesialisasi ? ` (${jadwal.spesialisasi})` : ''}
               </p>
@@ -80,22 +86,24 @@ export default function ModalPoliTidakTersedia({ poli, jenis, pesan, jam, onTutu
           </div>
         )}
 
-        <p className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 px-5 py-3 text-left text-sm text-[#334155]">
-          Silakan pilih poliklinik lain yang masih buka, atau tanyakan kepada{' '}
-          <strong className="font-bold">Petugas Informasi</strong> di samping mesin kiosk ini.
-        </p>
+        {jenis !== 'terputus' && (
+          <p className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 px-5 py-3 text-left text-base text-[#334155]">
+            Silakan pilih poliklinik lain yang masih buka, atau tanyakan kepada{' '}
+            <strong className="font-bold">Petugas Informasi</strong> di samping mesin kiosk ini.
+          </p>
+        )}
 
         <button
           type="button"
           onClick={onTutup}
-          className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-[#0D631B] px-6 py-4 text-lg font-extrabold text-white shadow-md transition hover:bg-[#002204] active:scale-[0.99]"
+          className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-[#0D631B] px-6 py-4 text-xl font-extrabold text-white shadow-md transition hover:bg-[#002204] active:scale-[0.99]"
         >
           <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
-          KEMBALI PILIH POLI LAIN
+          {jenis === 'terputus' ? 'KEMBALI' : 'KEMBALI PILIH POLI LAIN'}
         </button>
-        <p className="mt-3 text-xs font-medium text-[#334155]" aria-live="polite">
+        <p className="mt-3 text-sm font-medium text-[#334155]" aria-live="polite">
           Layar kembali otomatis ke daftar poli dalam <strong>{sisaDetik}</strong> detik
         </p>
       </div>

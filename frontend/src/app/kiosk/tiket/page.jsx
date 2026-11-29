@@ -146,13 +146,14 @@ function TiketTercetakContent() {
         timeZone: 'Asia/Jakarta',
         hour: '2-digit',
         minute: '2-digit',
+        second: '2-digit',
         hour12: false,
       })
-      setCurrentTime(`${timeStr.replace('.', ':')} WIB`)
+      setCurrentTime(`${timeStr.replaceAll('.', ':')} WIB`)
     }
 
     updateClock()
-    const timer = setInterval(updateClock, 10000)
+    const timer = setInterval(updateClock, 1000)
     return () => clearInterval(timer)
   }, [])
 
@@ -185,7 +186,7 @@ function TiketTercetakContent() {
     <>
     <div
       onClick={resetTimer}
-      className="flex h-screen w-full flex-col justify-between overflow-hidden latar-rs font-sans select-none print:hidden"
+      className="skala-kiosk flex h-screen w-full flex-col justify-between overflow-hidden latar-rs font-sans select-none print:hidden"
     >
       {/* Top Bar */}
       <header className="z-10 flex w-full shrink-0 items-center justify-between bg-white px-10 py-4 shadow-sm">
@@ -194,16 +195,16 @@ function TiketTercetakContent() {
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="flex items-center gap-2 rounded-full bg-[#DCFCE7] px-4 py-2 text-xs font-extrabold text-[#166534]">
+          <span className="flex items-center gap-2 rounded-full bg-[#DCFCE7] px-4 py-2 text-sm font-extrabold text-[#166534]">
             <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" />
             Tiket Dicetak
           </span>
-          <span className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-extrabold text-[#111C2D]">
+          <span className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-extrabold text-[#111C2D]">
             <svg className="h-4 w-4 text-[#334155]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="9" strokeWidth="2" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 7v5l3 2" />
             </svg>
-            {currentTime || '--:-- WIB'}
+            {currentTime || '--:--:-- WIB'}
           </span>
         </div>
       </header>
@@ -221,21 +222,21 @@ function TiketTercetakContent() {
               <div className="bg-white px-7 pt-5 pb-6 text-center">
                 <div className="flex flex-col items-center">
                   <img src="/logo.svg" alt="Ummu Hani" className="h-8 w-auto" />
-                  <p className="mt-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+                  <p className="mt-1.5 text-xs font-bold tracking-wider text-slate-500 uppercase">
                     {IDENTITAS_RS.alamat}
                   </p>
                 </div>
 
-                <div className="mt-3 rounded-lg bg-[#DCFCE7]/70 px-3 py-1.5 text-[11px] font-extrabold tracking-wider text-[#166534] uppercase">
+                <div className="mt-3 rounded-lg bg-[#DCFCE7]/70 px-3 py-1.5 text-sm font-extrabold tracking-wider text-[#166534] uppercase">
                   TIKET ANTRIAN PENDAFTARAN
                 </div>
 
-                <p className="mt-4 text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+                <p className="mt-4 text-xs font-bold tracking-widest text-slate-400 uppercase">
                   NOMOR GILIRAN ANDA
                 </p>
                 <div className="mt-1 text-5xl font-black tracking-tight text-[#16A34A]">{nomorTiket}</div>
 
-                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3.5 py-1 text-[11px] font-extrabold text-[#166534]">
+                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3.5 py-1 text-sm font-extrabold text-[#166534]">
                   <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                   </svg>
@@ -243,25 +244,25 @@ function TiketTercetakContent() {
                 </div>
 
                 {/* Details Box */}
-                <div className="mt-5 space-y-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-4 text-left text-xs">
+                <div className="mt-5 space-y-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-4 text-left text-sm">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-semibold text-slate-500">Tujuan Poliklinik</span>
                     <div className="text-right">
                       <span className="block font-black text-[#111C2D] uppercase">{namaPoli}</span>
-                      {lokasiPoli && <span className="block text-[11px] font-medium text-slate-500">{lokasiPoli}</span>}
+                      {lokasiPoli && <span className="block text-sm font-medium text-slate-500">{lokasiPoli}</span>}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-500">Langkah Berikutnya</span>
-                    <span className="rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-[11px] font-extrabold text-[#166534]">
+                    <span className="rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-sm font-extrabold text-[#166534]">
                       Tunggu panggilan ke loket
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-500">Antrian di Depan Anda</span>
-                    <span className="rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-extrabold text-[#92400E]">
+                    <span className="rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-sm font-extrabold text-[#92400E]">
                       {sisaAntrian} Pasien
                     </span>
                   </div>
@@ -270,7 +271,7 @@ function TiketTercetakContent() {
                 {/* Barcode & Timestamp */}
                 <div className="mt-5">
                   <BarcodeGraphic code={nomorTiket} />
-                  <p className="mt-2.5 text-[11px] font-semibold text-slate-500">{formattedTimestamp}</p>
+                  <p className="mt-2.5 text-sm font-semibold text-slate-500">{formattedTimestamp}</p>
                 </div>
               </div>
 
@@ -290,7 +291,7 @@ function TiketTercetakContent() {
           {/* Right Column: 3 Stacked Info & Timer Cards */}
           <div className="flex flex-col gap-4 lg:col-span-7">
             {/* Card 1: Ambil Kertas Tiket */}
-            <div className="kotak-rs rounded-2xl p-5">
+            <div className="kotak-timbul timbul-amber rounded-2xl p-5">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#D97706]">
                   <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -298,12 +299,12 @@ function TiketTercetakContent() {
                   </svg>
                 </div>
                 <div>
-                  <h2 className="text-base font-black text-[#111C2D]">Ambil Kertas Tiket</h2>
-                  <p className="text-xs font-medium text-slate-500">Periksa corong dispenser printer bawah</p>
+                  <h2 className="text-lg font-black text-[#111C2D]">Ambil Kertas Tiket</h2>
+                  <p className="text-sm font-medium text-slate-500">Periksa corong dispenser printer bawah</p>
                 </div>
               </div>
 
-              <div className="mt-3.5 flex items-start gap-3 rounded-xl bg-[#DCFCE7]/45 px-4 py-3 text-xs font-medium text-[#111C2D]">
+              <div className="mt-3.5 flex items-start gap-3 rounded-xl bg-[#DCFCE7]/45 px-4 py-3 text-sm font-medium text-[#111C2D]">
                 <svg className="mt-0.5 h-4 w-4 shrink-0 text-[#16A34A]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
@@ -320,7 +321,7 @@ function TiketTercetakContent() {
             </div>
 
             {/* Card 2: Pantau Layar Panggilan */}
-            <div className="kotak-rs rounded-2xl p-5">
+            <div className="kotak-timbul timbul-biru rounded-2xl p-5">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#0284C7]">
                   <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -329,12 +330,12 @@ function TiketTercetakContent() {
                   </svg>
                 </div>
                 <div>
-                  <h2 className="text-base font-black text-[#111C2D]">Pantau Layar Panggilan</h2>
-                  <p className="text-xs font-medium text-slate-500">Pengeras suara &amp; layar TV ruang tunggu</p>
+                  <h2 className="text-lg font-black text-[#111C2D]">Pantau Layar Panggilan</h2>
+                  <p className="text-sm font-medium text-slate-500">Pengeras suara &amp; layar TV ruang tunggu</p>
                 </div>
               </div>
 
-              <p className="mt-3 text-xs leading-relaxed font-medium text-slate-600">
+              <p className="mt-3 text-sm leading-relaxed font-medium text-slate-600">
                 Nomor Anda{' '}
                 <span className="mx-0.5 inline-block rounded-md bg-[#DCFCE7] px-2 py-0.5 font-black text-[#166534]">
                   {nomorTiket}
@@ -346,10 +347,10 @@ function TiketTercetakContent() {
             </div>
 
             {/* Card 3: Waktu Sesi Mandiri */}
-            <div className="kotak-rs rounded-2xl p-5">
+            <div className="kotak-timbul rounded-2xl p-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black tracking-wider text-slate-500 uppercase">WAKTU SESI MANDIRI</span>
-                <span className="rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-xs font-black text-[#166534]">
+                <span className="text-sm font-black tracking-wider text-slate-500 uppercase">WAKTU SESI MANDIRI</span>
+                <span className="rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-sm font-black text-[#166534]">
                   {secondsLeft}s
                 </span>
               </div>
@@ -361,7 +362,7 @@ function TiketTercetakContent() {
                 />
               </div>
 
-              <p className="mt-2.5 text-xs font-medium text-slate-500">
+              <p className="mt-2.5 text-sm font-medium text-slate-500">
                 Layar kembali otomatis ke menu awal dalam <strong>{secondsLeft} detik</strong> jika tidak disentuh.
               </p>
             </div>
@@ -376,7 +377,7 @@ function TiketTercetakContent() {
               e.stopPropagation()
               handleFinish()
             }}
-            className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-[#16A34A] px-8 py-4 text-base font-black tracking-wide text-white uppercase shadow-lg transition hover:bg-[#15803D] active:scale-[0.99]"
+            className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-[#16A34A] px-8 py-4 text-lg font-black tracking-wide text-white uppercase shadow-lg transition hover:bg-[#15803D] active:scale-[0.99]"
           >
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path

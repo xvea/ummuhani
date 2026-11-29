@@ -46,7 +46,7 @@ export default function KioskWelcomePage() {
   }, [])
 
   return (
-    <div className="flex h-screen w-full flex-col justify-between overflow-hidden latar-rs font-sans select-none">
+    <div className="skala-kiosk flex h-screen w-full flex-col justify-between overflow-hidden latar-rs font-sans select-none">
       <header className="z-10 flex w-full shrink-0 items-center justify-between bg-white px-10 py-4 shadow-sm">
         <div className="flex items-center gap-3">
           <img src="/logo.svg" alt="Logo RS Ummu Hani" height={75} width={100} />
@@ -58,18 +58,18 @@ export default function KioskWelcomePage() {
           <h1 className="text-[40px] leading-tight font-black tracking-tight text-[#111C2D] uppercase md:text-[48px]">
             SELAMAT DATANG DI <span className="text-[#0D631B]">RS UMMU HANI</span>
           </h1>
-          <p className="mt-2 text-base font-medium text-[#334155] md:text-lg">
+          <p className="mt-2 text-lg font-medium text-[#334155] md:text-xl">
             Sentuh jenis penjaminan untuk mengambil nomor tiket antrian pendaftaran
           </p>
         </div>
 
         <div className="grid w-full grid-cols-1 gap-8 md:grid-cols-2">
-          <div
-            className="interaksi-rs relative flex overflow-hidden rounded-[28px] border-2 border-slate-300 shadow-[0_12px_32px_rgba(15,23,42,0.18)]"
-            style={{
-              background:
-                'radial-gradient(circle at 85% 20%, rgba(163, 246, 156, 0.3) 0%, rgba(255, 255, 255, 0.95) 70%)',
-            }}
+          {/* Seluruh kartu bisa disentuh (layar sentuh Kiosk), bukan hanya tombol "Tekan Disini" */}
+          <button
+            type="button"
+            onClick={() => router.push('/kiosk/daftar?jenis=bpjs')}
+            aria-label="Pasien BPJS: ambil nomor antrian"
+            className="group kotak-timbul timbul-hijau interaksi-rs relative flex w-full cursor-pointer overflow-hidden rounded-[28px] text-left"
           >
             <div className="w-3.5 shrink-0 bg-[#0D631B]" />
 
@@ -91,7 +91,7 @@ export default function KioskWelcomePage() {
                   </svg>
                 </div>
 
-                <span className="flex items-center gap-1.5 rounded-full bg-[#40493D] px-4 py-1.5 text-xs font-bold tracking-wider text-white uppercase">
+                <span className="flex items-center gap-1.5 rounded-full bg-[#40493D] px-4 py-1.5 text-sm font-bold tracking-wider text-white uppercase">
                   <svg
                     className="h-4 w-4 text-[#A3F69C]"
                     viewBox="0 0 24 24"
@@ -112,30 +112,29 @@ export default function KioskWelcomePage() {
                 <h2 className="text-3xl font-extrabold tracking-tight text-[#0D631B] uppercase md:text-4xl">
                   PASIEN BPJS
                 </h2>
-                <p className="mt-1.5 text-sm font-medium text-[#334155] md:text-base">
+                <p className="mt-1.5 text-base font-medium text-[#334155] md:text-lg">
                   Membawa Kartu BPJS / KTP / Rujukan Faskes Tingkat 1
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => router.push('/kiosk/daftar?jenis=bpjs')}
-                className="flex w-full cursor-pointer items-center justify-between rounded-2xl bg-[#0D631B] px-7 py-4 text-base font-bold text-white shadow-md transition-all hover:bg-[#002204] active:scale-[0.99] md:text-lg"
+              <span
+                aria-hidden="true"
+                className="flex w-full items-center justify-between rounded-2xl bg-[#0D631B] px-7 py-4 text-lg font-bold text-white shadow-md transition-all group-hover:bg-[#002204] group-active:scale-[0.99] md:text-xl"
               >
                 <span>Tekan Disini</span>
                 <svg className="h-5 w-5 md:h-6 md:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                 </svg>
-              </button>
+              </span>
             </div>
-          </div>
+          </button>
 
-          <div
-            className="interaksi-rs relative flex overflow-hidden rounded-[28px] border-2 border-slate-300 shadow-[0_12px_32px_rgba(15,23,42,0.18)]"
-            style={{
-              background:
-                'radial-gradient(circle at 85% 20%, rgba(204, 229, 255, 0.4) 0%, rgba(255, 255, 255, 0.95) 70%)',
-            }}
+          {/* Seluruh kartu bisa disentuh (layar sentuh Kiosk), bukan hanya tombol "Tekan Disini" */}
+          <button
+            type="button"
+            onClick={() => router.push('/kiosk/daftar?jenis=umum')}
+            aria-label="Pasien Umum: ambil nomor antrian"
+            className="group kotak-timbul timbul-biru interaksi-rs relative flex w-full cursor-pointer overflow-hidden rounded-[28px] text-left"
           >
             <div className="w-3.5 shrink-0 bg-[#005A8A]" />
 
@@ -156,7 +155,7 @@ export default function KioskWelcomePage() {
                   </svg>
                 </div>
 
-                <span className="flex items-center gap-1.5 rounded-full bg-[#0074B0] px-4 py-1.5 text-xs font-bold tracking-wider text-white uppercase">
+                <span className="flex items-center gap-1.5 rounded-full bg-[#0074B0] px-4 py-1.5 text-sm font-bold tracking-wider text-white uppercase">
                   <svg
                     className="h-4 w-4 text-[#CCE5FF]"
                     viewBox="0 0 24 24"
@@ -178,27 +177,26 @@ export default function KioskWelcomePage() {
                 <h2 className="text-3xl font-extrabold tracking-tight text-[#005A8A] uppercase md:text-4xl">
                   PASIEN UMUM
                 </h2>
-                <p className="mt-1.5 text-sm font-medium text-[#334155] md:text-base">
+                <p className="mt-1.5 text-base font-medium text-[#334155] md:text-lg">
                   Pembayaran Mandiri, Tunai/Debit, atau Asuransi Rekanan
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => router.push('/kiosk/daftar?jenis=umum')}
-                className="flex w-full cursor-pointer items-center justify-between rounded-2xl bg-[#005A8A] px-7 py-4 text-base font-bold text-white shadow-md transition-all hover:bg-[#001D31] active:scale-[0.99] md:text-lg"
+              <span
+                aria-hidden="true"
+                className="flex w-full items-center justify-between rounded-2xl bg-[#005A8A] px-7 py-4 text-lg font-bold text-white shadow-md transition-all group-hover:bg-[#001D31] group-active:scale-[0.99] md:text-xl"
               >
                 <span>Tekan Disini</span>
                 <svg className="h-5 w-5 md:h-6 md:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                 </svg>
-              </button>
+              </span>
             </div>
-          </div>
+          </button>
         </div>
 
         {/* ================= BAR PETUNJUK BERKAS & INFO ANTRIAN ================= */}
-        <div className="mt-7 flex w-full flex-col items-center justify-between gap-4 kotak-rs rounded-2xl px-6 py-4 md:flex-row">
+        <div className="mt-7 flex w-full flex-col items-center justify-between gap-4 kotak-timbul timbul-amber rounded-2xl px-6 py-4 md:flex-row">
           <div className="flex items-center gap-4 text-left">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FC820C]/20 text-[#964900]">
               <svg
@@ -218,14 +216,14 @@ export default function KioskWelcomePage() {
               </svg>
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#111C2D]">Petunjuk Berkas</h3>
-              <p className="mt-0.5 text-xs font-medium text-[#334155]">
-                Harap siapkan KTP asli &amp; surat rujukan (jika ada) sebelum menuju loket pendaftaran
+              <h3 className="text-lg font-bold text-[#111C2D]">Petunjuk Berkas</h3>
+              <p className="mt-0.5 text-base font-medium text-[#1E293B]">
+                Harap siapkan <strong className="font-bold text-[#111C2D]">KTP asli</strong> &amp; surat rujukan (jika ada) sebelum menuju loket pendaftaran
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-7 text-xs font-medium text-[#334155]">
+          <div className="flex shrink-0 flex-col gap-1 text-base font-medium text-[#334155]">
             <div className="flex items-center gap-2">
               <span className="inline-block h-3 w-3 rounded-full bg-[#0D631B]" />
               <span>
@@ -244,18 +242,21 @@ export default function KioskWelcomePage() {
       </main>
 
       {/* ================= FOOTER KIOSK ================= */}
-      <footer className="z-10 flex w-full shrink-0 items-center justify-between border-t-2 border-slate-300 bg-white px-10 py-4 text-xs text-[#334155]">
+      <footer className="z-10 flex w-full shrink-0 items-center justify-between border-t-2 border-slate-300 bg-white px-10 py-4 text-sm text-[#334155]">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFDAD6] text-lg font-black text-[#93000A]">
-            *
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FFDAD6]">
+            {/* Tanda bintang bantuan (Figma): digambar agar besar dan tepat di tengah lingkaran */}
+            <svg className="h-6 w-6 text-[#93000A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+            </svg>
           </div>
           <div>
-            <p className="text-xs font-bold text-[#111C2D]">Butuh Bantuan Pelayanan?</p>
-            <p className="text-[11px] text-[#334155]">Silakan hubungi petugas loket informasi di samping kiosk</p>
+            <p className="text-sm font-bold text-[#111C2D]">Butuh Bantuan Pelayanan?</p>
+            <p className="text-sm text-[#334155]">Silakan hubungi petugas loket informasi di samping kiosk</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-5 text-xs font-medium text-[#334155]">
+        <div className="flex items-center gap-5 text-sm font-medium text-[#334155]">
           <span className="flex items-center gap-1.5">
             <svg
               className="h-4 w-4 text-[#334155]"

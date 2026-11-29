@@ -120,6 +120,58 @@ body {
   }
 }
 
+/* Kotak timbul (masukan pengguna Chat 6): latar kotak dibuat berbeda dari latar halaman (gradien lembut), garis
+   tepi tipis berwarna, dan "alas" bayangan tipis di bawah sehingga kotak terlihat sedikit timbul tanpa kesan kartun.
+   Warna diatur lewat kelas timbul-hijau / timbul-biru / timbul-abu / timbul-amber. */
+@utility kotak-timbul {
+  background-image: linear-gradient(180deg, var(--timbul-atas, #ffffff) 0%, var(--timbul-bawah, #eaf1fa) 100%);
+  border: 2px solid var(--timbul-garis, #9fb3cc);
+  box-shadow:
+    0 4px 0 var(--timbul-alas, rgba(84, 110, 145, 0.35)),
+    0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
+@utility timbul-hijau {
+  --timbul-atas: #ffffff;
+  --timbul-bawah: #e3f6e3;
+  --timbul-garis: #6fb878;
+  --timbul-alas: rgba(13, 99, 27, 0.4);
+}
+
+@utility timbul-biru {
+  --timbul-atas: #ffffff;
+  --timbul-bawah: #dfeefc;
+  --timbul-garis: #6fa6d6;
+  --timbul-alas: rgba(0, 90, 138, 0.4);
+}
+
+@utility timbul-abu {
+  --timbul-atas: #f4f7fb;
+  --timbul-bawah: #dde5ef;
+  --timbul-garis: #a3b1c2;
+  --timbul-alas: rgba(71, 85, 105, 0.35);
+}
+
+@utility timbul-amber {
+  --timbul-atas: #fffcf5;
+  --timbul-bawah: #fdedd2;
+  --timbul-garis: #e0a55a;
+  --timbul-alas: rgba(180, 83, 9, 0.38);
+}
+
+@utility timbul-merah {
+  --timbul-atas: #fff8f7;
+  --timbul-bawah: #fde0dc;
+  --timbul-garis: #e0716a;
+  --timbul-alas: rgba(147, 0, 10, 0.38);
+}
+
+/* Skala Kiosk: di layar lebar (mis. 1920x1080) ukuran dasar huruf naik sedikit (paling besar 18px, dari 16px di
+   1024x768) agar isi tidak tampak kecil di tengah layar, tanpa membuat tampilan terlalu besar. */
+html:has(.skala-kiosk) {
+  font-size: clamp(16px, min(100vw / 64, 100vh / 48), 18px);
+}
+
 /* Tailwind 4 mengembalikan kursor tombol ke default; tombol yang bisa ditekan memakai kursor tangan. */
 @layer base {
   button:not(:disabled),
