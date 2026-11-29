@@ -191,6 +191,92 @@ describe('Panel Loket (Chat 6: U9–U12, F29, Keputusan 19)', () => {
   })
 })
 
+describe('Panel Loket: status loket, Cetak Rekap, dan Lihat Seluruh Pasien', () => {
+  const tiket = (tiketreg, status, extra = {}) => ({
+    tiketreg,
+    poli: 'UMUM',
+    poliRef: { poli: 'Poli Umum' },
+    jenisantrian: 'BPJS',
+    status_pendaftaran: status,
+    jamdatang: '08:00:00',
+    ...extra,
+  })
+
+  function dataLoket(antrian) {
+    api.get.mockImplementation((url) =>
+      Promise.resolve({ data: { success: true, data: url === '/auth/me' ? petugas : antrian } })
+    )
+  }
+
+  it('tanpa pasien dilayani tampil keterangan status (bukan peringatan merah) beserta jumlah yang menunggu', async () => {
+    dataLoket([tiket('A-001', 'waiting'), tiket('A-002', 'waiting')])
+    const { container } = render(<PanelLoketPage />)
+    await waitFor(() => expect(screen.getByText(/Loket siap memanggil · 2 pasien menunggu/)).toBeTruthy())
+    expect(container.textContent).not.toMatch(/Peringatan|Perhatian: Antrian Belum Dipanggil/)
+    expect(container.querySelector('[data-status-loket="siap-panggil"]').className).toContain('timbul-amber')
+  })
+
+  it('antrean kosong ditampilkan sebagai keterangan netral', async () => {
+    dataLoket([tiket('A-001', 'done')])
+    const { container } = render(<PanelLoketPage />)
+    await waitFor(() => expect(screen.getByText('Belum ada pasien menunggu')).toBeTruthy())
+    expect(container.querySelector('[data-status-loket="kosong"]').className).toContain('timbul-abu')
+  })
+
+  it('kartu Dilewati tidak menjanjikan pasien bisa dipanggil kembali sebelum aturannya dibuat', async () => {
+    dataLoket([])
+    const { container } = render(<PanelLoketPage />)
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/antrian'))
+    expect(container.querySelector('[data-kartu="DILEWATI / BATAL"]').textContent).toContain('Tidak hadir saat dipanggil')
+  })
+
+  it('Lihat Seluruh Pasien membuka halaman Manajemen Antrian', async () => {
+    dataLoket([tiket('A-001', 'waiting')])
+    render(<PanelLoketPage />)
+    const tautan = await screen.findByRole('link', { name: /Lihat Seluruh 1 Pasien/ })
+    expect(tautan.getAttribute('href')).toBe('/dashboard/petugas/antrian')
+  })
+
+  it('Cetak Rekap Antrian mencetak lembar rekap A4 saja, berisi ringkasan dan semua nomor', async () => {
+    dataLoket([
+      tiket('A-002', 'done', { jamdatang: '08:10:00', task: { task2: '2026-11-29T01:20:00.000Z', task3: '2026-11-29T01:24:30.000Z' } }),
+      tiket('A-001', 'skipped', { jamdatang: '08:00:00', waktu_dipanggil: '2026-11-29T01:15:00.000Z' }),
+      tiket('A-003', 'waiting', { jamdatang: '08:20:00' }),
+    ])
+    const isiSaatCetak = []
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      const lembar = document.body.querySelector('[data-testid="rekap-antrian"]')
+      isiSaatCetak.push({
+        diBody: lembar?.parentElement === document.body,
+        kelas: lembar?.className || '',
+        baris: [...(lembar?.querySelectorAll('tbody tr') || [])].map((tr) => tr.textContent),
+        teks: lembar?.textContent || '',
+      })
+    })
+    render(
+      <DashboardShell role="petugas">
+        <PanelLoketPage />
+      </DashboardShell>
+    )
+    await screen.findByText(/Selamat bertugas, Siti Aminah/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cetak Rekap Antrian' }))
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
+    const [cetak] = isiSaatCetak
+    expect(cetak.diBody).toBe(true)
+    expect(cetak.kelas).toContain('lembar-cetak')
+    expect(cetak.teks).toMatch(/Rekap Antrian Pendaftaran Hari Ini/)
+    expect(cetak.teks).toMatch(/Petugas: Siti Aminah/)
+    // urut menurut jam ambil tiket; lama layanan dari dipanggil sampai selesai
+    const isi = cetak.baris.slice(1)
+    expect(isi[0]).toMatch(/A-001.*Dilewati.*08:00.*08:15/)
+    expect(isi[1]).toMatch(/A-002.*Selesai.*08:10.*08:20.*08:24.*04:30/)
+    expect(isi[2]).toMatch(/A-003.*Menunggu/)
+    fireEvent(window, new Event('afterprint'))
+    await waitFor(() => expect(document.body.querySelector('[data-testid="rekap-antrian"]')).toBeNull())
+    print.mockRestore()
+  })
+})
+
 describe('Sesi berakhir di halaman Petugas', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
