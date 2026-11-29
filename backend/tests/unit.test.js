@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { jakartaDateString, prismaDate, jakartaWeekday, jakartaTimeString } from '../src/utils/date.js';
 import {
   assertQueueStatus, isQueueStatus, makeTicket, makeKodebooking, normalizeHurufAntrian, sortPoliForKiosk, nextUrutan, QUEUE_STATUS,
-  normalizeJenisAntrian, kuotaHariIni
+  normalizeJenisAntrian, kuotaHariIni, aturanLewati
 } from '../src/utils/queue-rules.js';
 import { AppError } from '../src/utils/http.js';
 import { taskFieldFor, TASK } from '../src/services/task-antrian.service.js';
@@ -51,6 +51,20 @@ test('status antrean hanya menerima status pada backlog', () => {
   assert.equal(isQueueStatus('done'), true);
   assert.equal(isQueueStatus('Dipanggil'), false);
   assert.equal(isQueueStatus('serving'), false);
+});
+
+test('status Batal (cancelled) dikenal untuk nomor yang melewati batas lewati (Keputusan 21)', () => {
+  assert.equal(QUEUE_STATUS.CANCELLED, 'cancelled');
+  assert.equal(isQueueStatus('cancelled'), true);
+  assert.equal(isQueueStatus('skipped'), true);
+});
+
+test('aturan nomor dilewati dibaca dari .env dengan bawaan 3 pasien dan 2 kali lewati', () => {
+  assert.deepEqual(aturanLewati({}), { kembaliSetelah: 3, maksLewati: 2 });
+  assert.deepEqual(aturanLewati({ ANTRIAN_KEMBALI_SETELAH: '5', ANTRIAN_MAKS_LEWATI: '3' }), { kembaliSetelah: 5, maksLewati: 3 });
+  for (const salah of ['0', '-1', 'abc', '2.5', '']) {
+    assert.deepEqual(aturanLewati({ ANTRIAN_KEMBALI_SETELAH: salah, ANTRIAN_MAKS_LEWATI: salah }), { kembaliSetelah: 3, maksLewati: 2 }, salah);
+  }
 });
 
 test('assertQueueStatus menolak transisi yang tidak sesuai', () => {
