@@ -235,6 +235,26 @@ describe('Display TV Real-Time (/display)', () => {
     expect(screen.getByText('ONLINE')).toBeTruthy()
   })
 
+  it('penanda koneksi berwarna hijau saat ONLINE dan merah saat TERPUTUS, sama seperti Kiosk', async () => {
+    api.get.mockResolvedValueOnce(respons([poliUmum]))
+    await bukaDisplay()
+    await waitFor(() => expect(screen.getByText('ONLINE')).toBeTruthy())
+    expect(screen.getByText('ONLINE').className).toContain('timbul-hijau')
+
+    await act(async () => mockSocket.trigger('disconnect'))
+    expect(screen.getByText('TERPUTUS').className).toContain('timbul-merah')
+  })
+
+  it('kotak jam, tujuan poliklinik, dan lokasi pemeriksaan memakai kotak timbul agar tidak menyatu dengan latar putih', async () => {
+    api.get.mockResolvedValueOnce(respons([poliUmum], antrian('A-001', 'UMUM', 1)))
+    await bukaDisplay()
+    await waitFor(() => expect(screen.getByText('→ MENUJU KE LOKET 1')).toBeTruthy())
+
+    expect(screen.getByText(/\d{2}:\d{2}:\d{2} WIB/).closest('.kotak-timbul')).toBeTruthy()
+    expect(screen.getByText('TUJUAN POLIKLINIK & DOKTER').closest('.kotak-timbul')).toBeTruthy()
+    expect(screen.getByText('LOKASI PEMERIKSAAN').closest('.kotak-timbul')).toBeTruthy()
+  })
+
   it('suara diblokir browser: muncul AKTIFKAN AUDIO, panggilan diputar setelah disentuh dan error dicatat', async () => {
     api.get.mockResolvedValueOnce(respons([poliAnak]))
     let blokir = true
