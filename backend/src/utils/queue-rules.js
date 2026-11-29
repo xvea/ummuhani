@@ -60,3 +60,16 @@ export function assertQueueStatus(actual, expected, message, statusCode = 400) {
 export function isQueueStatus(value) {
   return Object.values(QUEUE_STATUS).includes(value);
 }
+
+// Data antrean yang boleh tampil di layar umum (Display TV, Kiosk) – B13: tanpa nama pasien, No RM, dokter,
+// petugas, dan kode booking.
+export function dataAntrianPublik(queue) {
+  return {
+    tiketreg: queue.tiketreg,
+    noantripoli: queue.noantripoli ?? null,
+    poli: queue.poli ?? null,
+    status_pendaftaran: queue.status_pendaftaran ?? null,
+    loket: queue.loket ?? null,
+    jumlah_panggil: queue.jumlah_panggil ?? 0
+  };
+}

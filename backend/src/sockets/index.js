@@ -2,6 +2,9 @@ import { Server } from 'socket.io';
 import { env } from '../config/env.js';
 import { cookieToken } from '../middlewares/auth.js';
 import { validasiToken } from '../services/auth.service.js';
+import { dataAntrianPublik } from '../utils/queue-rules.js';
+
+export { dataAntrianPublik };
 
 // Ruang khusus perangkat yang login sebagai petugas/admin (Panel Loket, Manajemen Antrian).
 const RUANG_PETUGAS = 'room:petugas';
@@ -15,18 +18,6 @@ export function kalimatPanggilan(queue) {
   const loket = Number(queue.loket);
   const tujuan = Number.isInteger(loket) && loket > 0 ? `Loket ${String(loket).padStart(2, '0')}` : 'loket pendaftaran';
   return `Nomor antrian ${nomor}, silakan menuju ${tujuan}`;
-}
-
-// Data antrean yang boleh tampil di layar umum (B13): tanpa nama pasien, No RM, dokter, dan petugas.
-export function dataAntrianPublik(queue) {
-  return {
-    tiketreg: queue.tiketreg,
-    noantripoli: queue.noantripoli ?? null,
-    poli: queue.poli ?? null,
-    status_pendaftaran: queue.status_pendaftaran ?? null,
-    loket: queue.loket ?? null,
-    jumlah_panggil: queue.jumlah_panggil ?? 0
-  };
 }
 
 function ruangPetugas(poli) {

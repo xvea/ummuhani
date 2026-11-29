@@ -89,7 +89,7 @@ Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` 
 2. Nomor tiket = huruf antrian poli + 3 digit, contoh `A-033`, dihitung per poli per tanggal. `kodebooking` (contoh `20261128-A-033`) unik lintas hari dan menjadi kunci ke `Task_Antrian`.
 3. Petugas loket memanggil (`POST /api/antrian/panggil`); waktu dipanggil (`task2`), petugas, dan nomor loket dicatat. Panggil ulang menambah jumlah panggilan.
 4. Selesai (`POST /api/antrian/:tiketreg/selesai`) mencatat `task3`; Lewati (`/lewati`) mengubah status menjadi `skipped`.
-5. Display mengambil data awal dari `GET /api/antrian/display`, lalu mendengarkan event Socket.io `queue:update`, `queue:tts`, dan `poli:update`. Kalimat panggilan hanya menyebut nomor dan loket, contoh "Nomor antrian A-033, silakan menuju Loket 01".
+5. Display mengambil data awal dari `GET /api/antrian/display` (publik, tanpa data pasien): `panggilanTerakhir` (nomor terbaru yang sedang dipanggil + loket), `loket` (setiap loket petugas aktif dan nomor yang sedang dilayaninya; `antrian: null` = loket siap), `totalMenunggu` (antrean loket bersama), dan ringkasan `polies`. Setelah itu Display mendengarkan event Socket.io `queue:update`, `queue:tts`, dan `poli:update`. Kalimat panggilan hanya menyebut nomor dan loket, contoh "Nomor antrian A-033, silakan menuju Loket 01".
 6. Admin memakai `/api/admin/poli`, `/api/admin/users`, dan `/api/admin/rekap`.
 
 Kolom task mengikuti aturan antrean BPJS/Kemenkes: `task1` = tiket diambil, `task2` = dipanggil ke loket, `task3` = selesai di loket. `task4`–`task7` (poli, dokter, farmasi) diisi sistem rumah sakit saat integrasi.

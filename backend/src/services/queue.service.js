@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
 import { dateFromQuery, todayDate, jakartaDateString, prismaDate } from '../utils/date.js';
-import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus, normalizeJenisAntrian } from '../utils/queue-rules.js';
+import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus, normalizeJenisAntrian, dataAntrianPublik } from '../utils/queue-rules.js';
 import { catatTask, TASK } from './task-antrian.service.js';
 import { jadwalHariIni, kuotaPoli } from './kiosk.service.js';
 
@@ -238,39 +238,67 @@ export async function finish(tiketreg, user, date = todayDate()) {
   return actionResult(await fetchQueue(tiketreg, date), 'done');
 }
 
+// Data awal Display TV (FR-04, AD #2), publik tanpa data pasien (B13):
+// - panggilanTerakhir: nomor yang paling baru dipanggil dan masih aktif (tampil paling besar),
+// - loket: setiap loket petugas aktif beserta nomor yang sedang dilayani (null = loket siap),
+// - totalMenunggu: pasien yang masih menunggu di antrean loket bersama semua poli,
+// - polies: ringkasan per poli (dipakai halaman lama, tetap tanpa data pasien).
 export async function getDisplayState(poliCode) {
   if (poliCode) poliCode = String(poliCode).trim().toUpperCase();
   const date = todayDate();
-  const [polies, active, counts] = await prisma.$transaction([
+  const [polies, active, counts, petugasLoket] = await prisma.$transaction([
     prisma.poli.findMany({
       orderBy: [{ urutan: 'asc' }, { poli: 'asc' }],
       select: { kode_poli: true, poli: true, aktifonline: true, huruf_antrian: true, lokasi: true, urutan: true }
     }),
     prisma.pendaftaran.findMany({
       where: { tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.CALLED, ...(poliCode ? { poli: poliCode } : {}) },
-      orderBy: [{ poli: 'asc' }, { noantripoli: 'asc' }], select: { noindex: true, tiketreg: true, kodebooking: true, noantripoli: true, poli: true, status_pendaftaran: true, loket: true }
+      orderBy: [{ waktu_dipanggil: 'desc' }, { noindex: 'desc' }],
+      select: { tiketreg: true, noantripoli: true, poli: true, status_pendaftaran: true, loket: true, jumlah_panggil: true }
     }),
     prisma.pendaftaran.groupBy({
       by: ['poli', 'status_pendaftaran'], where: { tanggalberobat: date, ...(poliCode ? { poli: poliCode } : {}) }, _count: { _all: true }
+    }),
+    prisma.user.findMany({
+      where: { grupuser: 'petugas', aktif: 1, loket: { not: null } },
+      distinct: ['loket'], select: { loket: true }
     })
   ]);
   const countsByPoli = new Map();
+  let totalMenunggu = 0;
   for (const row of counts) {
     if (!row.poli) continue;
     const values = countsByPoli.get(row.poli) ?? { totalAntrianHariIni: 0, totalMenunggu: 0, totalDipanggil: 0, totalDilewati: 0, totalSelesai: 0 };
     values.totalAntrianHariIni += row._count._all;
-    if (row.status_pendaftaran === QUEUE_STATUS.WAITING) values.totalMenunggu += row._count._all;
+    if (row.status_pendaftaran === QUEUE_STATUS.WAITING) {
+      values.totalMenunggu += row._count._all;
+      totalMenunggu += row._count._all;
+    }
     if (row.status_pendaftaran === QUEUE_STATUS.CALLED) values.totalDipanggil += row._count._all;
     if (row.status_pendaftaran === QUEUE_STATUS.SKIPPED) values.totalDilewati += row._count._all;
     if (row.status_pendaftaran === QUEUE_STATUS.DONE) values.totalSelesai += row._count._all;
     countsByPoli.set(row.poli, values);
   }
+  // Loket = nomor loket akun petugas aktif, ditambah loket yang sedang melayani walaupun akunnya sudah berubah.
+  const nomorLoket = new Set(petugasLoket.map((user) => user.loket));
+  for (const queue of active) if (Number.isInteger(queue.loket)) nomorLoket.add(queue.loket);
+  // `active` sudah urut dari panggilan terbaru, jadi yang pertama ditemukan adalah nomor yang sedang dilayani loket itu.
+  const loket = [...nomorLoket].sort((a, b) => a - b).map((nomor) => {
+    const queue = active.find((item) => item.loket === nomor);
+    return { nomor, antrian: queue ? dataAntrianPublik(queue) : null };
+  });
   return {
     tanggal: jakartaDateString(),
-    polies: polies.filter((poli) => !poliCode || poli.kode_poli === poliCode).map((poli) => ({
-      ...poli, currentQueue: active.find((queue) => queue.poli === poli.kode_poli) ?? null,
-      ...(countsByPoli.get(poli.kode_poli) ?? { totalAntrianHariIni: 0, totalMenunggu: 0, totalDipanggil: 0, totalDilewati: 0, totalSelesai: 0 })
-    }))
+    panggilanTerakhir: active[0] ? dataAntrianPublik(active[0]) : null,
+    loket,
+    totalMenunggu,
+    polies: polies.filter((poli) => !poliCode || poli.kode_poli === poliCode).map((poli) => {
+      const current = active.find((queue) => queue.poli === poli.kode_poli);
+      return {
+        ...poli, currentQueue: current ? dataAntrianPublik(current) : null,
+        ...(countsByPoli.get(poli.kode_poli) ?? { totalAntrianHariIni: 0, totalMenunggu: 0, totalDipanggil: 0, totalDilewati: 0, totalSelesai: 0 })
+      };
+    })
   };
 }
 
