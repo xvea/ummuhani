@@ -7,9 +7,10 @@ import KioskWelcomePage from '@/app/kiosk/page'
 import KioskTiketPage from '@/app/kiosk/tiket/page'
 
 const push = vi.fn()
+const replace = vi.fn()
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace }),
   useSearchParams: () => new URLSearchParams('jenis=bpjs&tiket=A-033'),
 }))
 
@@ -311,28 +312,143 @@ describe('Kiosk 2 - Pilih poliklinik', () => {
 })
 
 describe('Kiosk 3 - Tiket Tercetak', () => {
-  it('menampilkan detail tiket dari sessionStorage dan tombol selesai kembali ke /kiosk', () => {
-    window.sessionStorage.setItem(
-      'kiosk_last_ticket',
-      JSON.stringify({
-        tiketreg: 'A-033',
-        nama_poli: 'Poli Penyakit Dalam',
-        nama_dokter: 'dr. Farhan, Sp.PD',
-        loket: 2,
-        sisa_antrian: 4,
-        jenis_pasien: 'BPJS',
-      })
-    )
+  const tiket = (nomor, tambahan = {}) => ({
+    tiketreg: nomor,
+    kodebooking: `20261129-${nomor}`,
+    nama_poli: 'Poli Penyakit Dalam',
+    lokasi_poli: 'Lantai 2',
+    sisa_antrian: 4,
+    jenis_pasien: 'BPJS',
+    disimpan_pada: Date.now(),
+    ...tambahan,
+  })
+  const simpan = (data) => window.sessionStorage.setItem('kiosk_last_ticket', JSON.stringify(data))
 
+  beforeEach(() => {
+    window.sessionStorage.clear()
+    push.mockClear()
+    replace.mockClear()
+    window.print = vi.fn()
+  })
+
+  it('menampilkan tiket dari halaman pilih poli dengan arahan menunggu panggilan ke loket', () => {
+    simpan(tiket('D-033'))
     render(<KioskTiketPage />)
 
-    expect(screen.getAllByText('A-033').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('D-033').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('PASIEN BPJS KESEHATAN')).toBeTruthy()
-    expect(screen.getByText('POLI PENYAKIT DALAM')).toBeTruthy()
-    expect(screen.getByText('4 Pasien Menunggu')).toBeTruthy()
+    // Nama poli tampil di layar dan di lembar cetak.
+    expect(screen.getAllByText('POLI PENYAKIT DALAM').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('4 Pasien')).toBeTruthy()
+    expect(screen.getAllByText('Tunggu panggilan ke loket').length).toBeGreaterThanOrEqual(1)
+    // Loket belum diketahui saat tiket diambil (diumumkan di TV saat dipanggil).
+    expect(screen.queryByText('Loket Tujuan')).toBeNull()
+  })
+
+  it('tombol selesai kembali ke layar awal dan menghapus tiket agar tidak tampil lagi', () => {
+    simpan(tiket('A-001'))
+    render(<KioskTiketPage />)
 
     fireEvent.click(screen.getByText('SELESAI / AMBIL TIKET SEKARANG'))
     expect(push).toHaveBeenCalledWith('/kiosk')
+    expect(window.sessionStorage.getItem('kiosk_last_ticket')).toBeNull()
+  })
+
+  it('tanpa tiket tersimpan kembali ke layar awal, tidak menampilkan tiket contoh', () => {
+    const { container } = render(<KioskTiketPage />)
+    expect(replace).toHaveBeenCalledWith('/kiosk')
+    expect(container.textContent).not.toContain('A-001')
+  })
+
+  it('tiket yang tersimpan lebih dari 10 menit tidak ditampilkan lagi', () => {
+    simpan(tiket('A-005', { disimpan_pada: Date.now() - 11 * 60 * 1000 }))
+    const { container } = render(<KioskTiketPage />)
+    expect(replace).toHaveBeenCalledWith('/kiosk')
+    expect(container.textContent).not.toContain('A-005')
+  })
+
+  it('lembar cetak 58 mm memuat identitas RS, nomor, poli, dan arahan ke loket', () => {
+    simpan(tiket('B-002', { jenis_pasien: 'UMUM' }))
+    const { container } = render(<KioskTiketPage />)
+    const lembar = container.querySelector('.cetak-tiket-58')
+    expect(lembar).toBeTruthy()
+    expect(lembar.textContent).toContain('B-002')
+    expect(lembar.textContent).toContain('Pasien Umum')
+    expect(lembar.textContent).toContain('POLI PENYAKIT DALAM')
+    expect(lembar.textContent).toContain('Tunggu panggilan ke loket')
+    expect(lembar.textContent).toContain('Purbalingga')
+  })
+
+  it('tiket dicetak otomatis satu kali saja walaupun layar tiket dibuka lagi', async () => {
+    vi.useFakeTimers()
+    try {
+      simpan(tiket('A-010'))
+      const pertama = render(<KioskTiketPage />)
+      await act(async () => {
+        vi.advanceTimersByTime(500)
+      })
+      expect(window.print).toHaveBeenCalledTimes(1)
+      pertama.unmount()
+
+      render(<KioskTiketPage />)
+      await act(async () => {
+        vi.advanceTimersByTime(500)
+      })
+      expect(window.print).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('kembali otomatis ke layar awal setelah 15 detik tanpa sentuhan', async () => {
+    vi.useFakeTimers()
+    try {
+      simpan(tiket('A-011'))
+      render(<KioskTiketPage />)
+      for (let i = 0; i < 15; i += 1) {
+        await act(async () => {
+          vi.advanceTimersByTime(1000)
+        })
+      }
+      expect(push).toHaveBeenCalledWith('/kiosk')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('pasien berikutnya melihat tiketnya sendiri, bukan tiket pasien sebelumnya (<Activity> Next.js 16)', async () => {
+    vi.useFakeTimers()
+    try {
+      simpan(tiket('A-020'))
+      const { rerender } = render(
+        <Activity mode="visible">
+          <KioskTiketPage />
+        </Activity>
+      )
+      expect(screen.getAllByText('A-020').length).toBeGreaterThanOrEqual(1)
+      await act(async () => {
+        vi.advanceTimersByTime(5000)
+      })
+
+      rerender(
+        <Activity mode="hidden">
+          <KioskTiketPage />
+        </Activity>
+      )
+      // Pasien berikutnya mengambil tiket di halaman pilih poli.
+      simpan(tiket('C-007', { nama_poli: 'Poli Kandungan' }))
+      rerender(
+        <Activity mode="visible">
+          <KioskTiketPage />
+        </Activity>
+      )
+
+      expect(screen.queryByText('A-020')).toBeNull()
+      expect(screen.getAllByText('C-007').length).toBeGreaterThanOrEqual(1)
+      expect(screen.getByText('15s')).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
