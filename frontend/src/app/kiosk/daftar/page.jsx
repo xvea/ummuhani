@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import api from '@/lib/api'
 import { createKioskSocket, gabungRuang } from '@/lib/socket'
-import { buatKunciKiosk, jamWib, statusPoli, alasanTidakTersedia, teksDokterKartu } from '@/lib/kiosk'
+import { buatKunciKiosk, jamWib, statusPoli, alasanTidakTersedia, teksDokterKartu, simpanTiketKiosk } from '@/lib/kiosk'
 import ModalPoliTidakTersedia from '@/components/kiosk/ModalPoliTidakTersedia'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -233,10 +233,7 @@ function PilihPoliContent() {
         sisa_antrian: Number(ticket?.sisa_antrian) || 0,
         jenis_pasien: isBpjs ? 'BPJS' : 'UMUM',
       }
-
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.setItem('kiosk_last_ticket', JSON.stringify(ticketPayload))
-      }
+      simpanTiketKiosk(ticketPayload)
 
       const tiketParam = ticket?.tiketreg || ticket?.nomor_tiket || ''
       router.push(`/kiosk/tiket${tiketParam ? `?tiket=${encodeURIComponent(tiketParam)}` : ''}`)

@@ -74,3 +74,14 @@ export function teksDokterKartu(poli, jam = jamWib()) {
   const nama = lain > 0 ? `${utama.namadokter} +${lain} dokter` : utama.namadokter
   return { nama, jam: `${utama.jam_mulai}–${utama.jam_selesai}` }
 }
+
+// Tiket terakhir disimpan untuk halaman tiket (Kiosk 3), beserta waktu simpan agar tiket lama tidak tampil lagi.
+export const KUNCI_TIKET_KIOSK = 'kiosk_last_ticket'
+
+export function simpanTiketKiosk(tiket) {
+  try {
+    window.sessionStorage.setItem(KUNCI_TIKET_KIOSK, JSON.stringify({ ...tiket, disimpan_pada: Date.now() }))
+  } catch {
+    // Abaikan bila sessionStorage tidak tersedia; halaman tiket akan kembali ke layar awal.
+  }
+}

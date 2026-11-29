@@ -60,3 +60,16 @@ body {
     cursor: pointer;
   }
 }
+
+/* Cetak tiket Kiosk 58 mm (printer thermal). Halaman bernama agar pengaturan ini tidak memengaruhi cetakan lain
+   (misalnya struk pendaftaran 80 mm). Panjang kertas mengikuti gulungan printer; di mesin Kiosk Chrome
+   dijalankan dengan --kiosk-printing agar langsung mencetak tanpa jendela dialog. */
+@page tiket-58 {
+  margin: 0;
+}
+
+@media print {
+  .cetak-tiket-58 {
+    page: tiket-58;
+  }
+}

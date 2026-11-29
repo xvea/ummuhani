@@ -1,9 +1,50 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import TiketCetak58 from '@/components/kiosk/TiketCetak58'
+import { IDENTITAS_RS } from '@/lib/identitas-rs'
+import { KUNCI_TIKET_KIOSK as KUNCI_TIKET } from '@/lib/kiosk'
 
 const AUTO_REDIRECT_SECONDS = 15
+const KUNCI_DICETAK = 'kiosk_tiket_dicetak'
+// Tiket yang tersimpan lebih lama dari ini tidak ditampilkan lagi (misalnya layar dibuka ulang lewat tombol kembali).
+const MASA_TAMPIL_MS = 10 * 60 * 1000
+// Di mesin Kiosk tiket langsung dicetak (Chrome --kiosk-printing). Isi false di .env.local saat mencoba di laptop.
+const CETAK_OTOMATIS = process.env.NEXT_PUBLIC_KIOSK_CETAK_OTOMATIS !== 'false'
+
+// Tiket disimpan halaman pilih poli di sessionStorage. Dibaca lewat useSyncExternalStore agar selalu tiket terbaru:
+// Next.js 16 menyimpan halaman ini (<Activity>), sehingga useState akan menampilkan tiket pasien sebelumnya.
+function bacaTiketTersimpan() {
+  try {
+    const raw = window.sessionStorage.getItem(KUNCI_TIKET)
+    if (!raw) return null
+    const data = JSON.parse(raw)
+    if (!data?.tiketreg && !data?.nomor_tiket) return null
+    if (data.disimpan_pada && Date.now() - data.disimpan_pada > MASA_TAMPIL_MS) return null
+    return raw
+  } catch {
+    return null
+  }
+}
+const tanpaLangganan = () => () => {}
+
+function sudahDicetak(kode) {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(KUNCI_DICETAK) || '[]').includes(kode)
+  } catch {
+    return false
+  }
+}
+
+function tandaiDicetak(kode) {
+  try {
+    const daftar = JSON.parse(window.sessionStorage.getItem(KUNCI_DICETAK) || '[]')
+    window.sessionStorage.setItem(KUNCI_DICETAK, JSON.stringify([...daftar, kode].slice(-20)))
+  } catch {
+    // Abaikan bila sessionStorage tidak tersedia.
+  }
+}
 
 function formatIndonesianDateTime(ticket) {
   const dateSource = ticket?.task?.task1 || ticket?.tanggalberobat || ticket?.tanggal_lokal
@@ -63,34 +104,40 @@ function BarcodeGraphic({ code = 'A-001' }) {
 
 function TiketTercetakContent() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const tiketQuery = searchParams.get('tiket')
 
-  const [ticket] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = window.sessionStorage.getItem('kiosk_last_ticket')
-        if (raw) return JSON.parse(raw)
-      } catch {
-        // Abaikan jika sessionStorage tidak tersedia / rusak
-      }
-    }
-    if (tiketQuery) {
-      return {
-        tiketreg: tiketQuery,
-        nama_poli: 'POLIKLINIK TUJUAN',
-        jenis_pasien: 'BPJS',
-        sisa_antrian: 0,
-      }
-    }
-    return null
-  })
+  const tiketTersimpan = useSyncExternalStore(tanpaLangganan, bacaTiketTersimpan, () => null)
+  const ticket = useMemo(() => (tiketTersimpan ? JSON.parse(tiketTersimpan) : null), [tiketTersimpan])
   const [currentTime, setCurrentTime] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(AUTO_REDIRECT_SECONDS)
 
+  // Selesai: tiket dihapus dari sessionStorage agar tidak tampil atau tercetak lagi untuk pasien berikutnya.
   const handleFinish = useCallback(() => {
+    try {
+      window.sessionStorage.removeItem(KUNCI_TIKET)
+    } catch {
+      // Abaikan bila sessionStorage tidak tersedia.
+    }
     router.push('/kiosk')
   }, [router])
+
+  // Tanpa tiket (halaman dibuka langsung atau tiket kedaluwarsa) → kembali ke layar awal, bukan menampilkan tiket contoh.
+  useEffect(() => {
+    if (!bacaTiketTersimpan()) router.replace('/kiosk')
+  }, [router])
+
+  // Halaman disembunyikan (<Activity>) → hitung mundur dimulai lagi dari awal untuk pasien berikutnya.
+  useLayoutEffect(() => () => setSecondsLeft(AUTO_REDIRECT_SECONDS), [])
+
+  // Cetak tiket 58 mm sekali untuk setiap tiket (tidak tercetak ulang saat layar dibuka lagi).
+  const kodeCetak = ticket?.kodebooking || ticket?.tiketreg || ticket?.nomor_tiket || null
+  useEffect(() => {
+    if (!CETAK_OTOMATIS || !kodeCetak || sudahDicetak(kodeCetak)) return
+    const timer = setTimeout(() => {
+      tandaiDicetak(kodeCetak)
+      window.print()
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [kodeCetak])
 
   useEffect(() => {
     const updateClock = () => {
@@ -111,37 +158,34 @@ function TiketTercetakContent() {
 
   useEffect(() => {
     const countdown = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(countdown)
-          router.push('/kiosk')
-          return 0
-        }
-        return prev - 1
-      })
+      setSecondsLeft((prev) => Math.max(prev - 1, 0))
     }, 1000)
-
     return () => clearInterval(countdown)
-  }, [router])
+  }, [])
+
+  useEffect(() => {
+    if (secondsLeft === 0) handleFinish()
+  }, [secondsLeft, handleFinish])
 
   const resetTimer = () => {
     setSecondsLeft(AUTO_REDIRECT_SECONDS)
   }
 
-  const nomorTiket = ticket?.tiketreg || ticket?.nomor_tiket || tiketQuery || 'A-001'
-  const isBpjs = (ticket?.jenis_pasien || ticket?.jenisantrian || 'BPJS').toLowerCase() === 'bpjs'
-  const namaPoli = (ticket?.nama_poli || ticket?.poliRef?.poli || ticket?.poli || 'POLI UMUM').toUpperCase()
-  const namaDokter = ticket?.nama_dokter || ticket?.dokterRef?.namadokter || null
-  const loketLabel = ticket?.loket ? `Loket ${String(ticket.loket).padStart(2, '0')} Pendaftaran` : 'Loket Pendaftaran'
-  const loketShort = ticket?.loket ? `Loket ${String(ticket.loket).padStart(2, '0')}` : 'Loket Pendaftaran'
-  const sisaAntrian = Number.isFinite(Number(ticket?.sisa_antrian)) ? Number(ticket.sisa_antrian) : 0
+  if (!ticket) return <div className="h-screen w-full bg-[#CCE2F8]" />
+
+  const nomorTiket = ticket.tiketreg || ticket.nomor_tiket
+  const isBpjs = String(ticket.jenis_pasien || ticket.jenisantrian || '').toUpperCase() === 'BPJS'
+  const namaPoli = (ticket.nama_poli || ticket.poliRef?.poli || ticket.poli || '').toUpperCase()
+  const lokasiPoli = ticket.lokasi_poli || ticket.poliRef?.lokasi || null
+  const sisaAntrian = Number.isFinite(Number(ticket.sisa_antrian)) ? Number(ticket.sisa_antrian) : 0
   const formattedTimestamp = formatIndonesianDateTime(ticket)
   const progressPercent = Math.max(0, Math.min(100, (secondsLeft / AUTO_REDIRECT_SECONDS) * 100))
 
   return (
+    <>
     <div
       onClick={resetTimer}
-      className="flex h-screen w-full flex-col justify-between overflow-hidden bg-[url('/bg1.png')] bg-cover bg-no-repeat font-sans select-none"
+      className="flex h-screen w-full flex-col justify-between overflow-hidden bg-[url('/bg1.png')] bg-cover bg-no-repeat font-sans select-none print:hidden"
     >
       {/* Top Bar */}
       <header className="z-10 flex w-full shrink-0 items-center justify-between bg-white px-10 py-4 shadow-sm">
@@ -152,7 +196,7 @@ function TiketTercetakContent() {
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-2 rounded-full bg-[#DCFCE7] px-4 py-2 text-xs font-extrabold text-[#166534]">
             <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" />
-            Status: Pencetakan Selesai
+            Tiket Dicetak
           </span>
           <span className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-extrabold text-[#111C2D]">
             <svg className="h-4 w-4 text-[#334155]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -165,11 +209,11 @@ function TiketTercetakContent() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-center overflow-y-auto px-10 py-6">
+      <main className="mx-auto flex w-full max-w-300 flex-1 flex-col justify-center overflow-y-auto px-10 py-6">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           {/* Left Column: Thermal Receipt Card */}
           <div className="flex justify-center lg:col-span-5">
-            <div className="relative w-full max-w-[380px] drop-shadow-[0_18px_36px_rgba(17,28,45,0.12)]">
+            <div className="relative w-full max-w-95 drop-shadow-[0_18px_36px_rgba(17,28,45,0.12)]">
               {/* Top Dark Accent Bar */}
               <div className="h-2.5 w-full rounded-t-2xl bg-[#1E293B]" />
 
@@ -178,7 +222,7 @@ function TiketTercetakContent() {
                 <div className="flex flex-col items-center">
                   <img src="/logo.svg" alt="Ummu Hani" className="h-8 w-auto" />
                   <p className="mt-1.5 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
-                    JL. MAYJEND SUNGKONO NO. 46, PURBALINGGA
+                    {IDENTITAS_RS.alamat}
                   </p>
                 </div>
 
@@ -204,21 +248,21 @@ function TiketTercetakContent() {
                     <span className="font-semibold text-slate-500">Tujuan Poliklinik</span>
                     <div className="text-right">
                       <span className="block font-black text-[#111C2D] uppercase">{namaPoli}</span>
-                      {namaDokter && <span className="block text-[11px] font-medium text-slate-500">{namaDokter}</span>}
+                      {lokasiPoli && <span className="block text-[11px] font-medium text-slate-500">{lokasiPoli}</span>}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-500">Loket Tujuan</span>
+                    <span className="font-semibold text-slate-500">Langkah Berikutnya</span>
                     <span className="rounded-lg bg-[#DCFCE7] px-2.5 py-1 text-[11px] font-extrabold text-[#166534]">
-                      {loketLabel}
+                      Tunggu panggilan ke loket
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-500">Sisa Antrian</span>
+                    <span className="font-semibold text-slate-500">Antrian di Depan Anda</span>
                     <span className="rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-extrabold text-[#92400E]">
-                      {sisaAntrian} Pasien Menunggu
+                      {sisaAntrian} Pasien
                     </span>
                   </div>
                 </div>
@@ -286,7 +330,7 @@ function TiketTercetakContent() {
                 </div>
                 <div>
                   <h2 className="text-base font-black text-[#111C2D]">Pantau Layar Panggilan</h2>
-                  <p className="text-xs font-medium text-slate-500">Audio Visual {loketLabel}</p>
+                  <p className="text-xs font-medium text-slate-500">Pengeras suara &amp; layar TV ruang tunggu</p>
                 </div>
               </div>
 
@@ -295,20 +339,10 @@ function TiketTercetakContent() {
                 <span className="mx-0.5 inline-block rounded-md bg-[#DCFCE7] px-2 py-0.5 font-black text-[#166534]">
                   {nomorTiket}
                 </span>{' '}
-                akan diumumkan melalui pengeras suara dan monitor TV di atas {loketShort}.
+                akan dipanggil melalui pengeras suara dan layar TV ruang tunggu, beserta{' '}
+                <strong>nomor loket</strong> yang harus Anda datangi.
               </p>
 
-              <div className="mt-2.5 flex items-center gap-1.5 text-xs font-bold text-[#0284C7]">
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"
-                  />
-                </svg>
-                <span>Pengeras Suara Aktif Bersuara Jelas</span>
-              </div>
             </div>
 
             {/* Card 3: Waktu Sesi Mandiri */}
@@ -360,6 +394,16 @@ function TiketTercetakContent() {
         </div>
       </main>
     </div>
+    <TiketCetak58
+      nomor={nomorTiket}
+      jenisPasien={isBpjs ? 'Pasien BPJS' : 'Pasien Umum'}
+      namaPoli={namaPoli}
+      lokasiPoli={lokasiPoli}
+      sisaAntrian={sisaAntrian}
+      waktu={formattedTimestamp}
+      kodebooking={ticket.kodebooking}
+    />
+    </>
   )
 }
 
