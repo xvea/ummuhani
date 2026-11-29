@@ -87,12 +87,18 @@ Satu tiket, satu kali panggilan ke loket (status mengikuti SDD Bab 8: `waiting` 
    - `kunci` (8–64 huruf/angka/tanda minus) dibuat Kiosk sekali untuk setiap pasien. Permintaan berulang dengan kunci yang sama dalam 2 menit mengembalikan tiket yang sama (200), sehingga sentuhan ganda tidak membuat dua tiket.
    - Respons memuat `sisa_antrian`: jumlah tiket yang masih menunggu di depan pada antrean loket bersama.
 2. Nomor tiket = huruf antrian poli + 3 digit, contoh `A-033`, dihitung per poli per tanggal. `kodebooking` (contoh `20261128-A-033`) unik lintas hari dan menjadi kunci ke `Task_Antrian`.
-3. Petugas loket memanggil (`POST /api/antrian/panggil`); waktu dipanggil, petugas, dan nomor loket dicatat. Panggil ulang menambah jumlah panggilan.
-4. Selesai (`POST /api/antrian/:tiketreg/selesai`) mencatat `task2`; Lewati (`/lewati`) mengubah status menjadi `skipped`.
-5. Display mengambil data awal dari `GET /api/antrian/display`, lalu mendengarkan event Socket.io `queue:update`, `queue:tts`, dan `poli:update`.
+3. Petugas loket memanggil (`POST /api/antrian/panggil`); waktu dipanggil (`task2`), petugas, dan nomor loket dicatat. Panggil ulang menambah jumlah panggilan.
+4. Selesai (`POST /api/antrian/:tiketreg/selesai`) mencatat `task3`; Lewati (`/lewati`) mengubah status menjadi `skipped`.
+5. Display mengambil data awal dari `GET /api/antrian/display`, lalu mendengarkan event Socket.io `queue:update`, `queue:tts`, dan `poli:update`. Kalimat panggilan hanya menyebut nomor dan loket, contoh "Nomor antrian A-033, silakan menuju Loket 01".
 6. Admin memakai `/api/admin/poli`, `/api/admin/users`, dan `/api/admin/rekap`.
 
-Kolom `task1` = tiket diambil, `task2` = selesai didaftarkan di loket. `task3`–`task7` (poli, dokter, farmasi) disiapkan untuk integrasi dengan sistem rumah sakit.
+Kolom task mengikuti aturan antrean BPJS/Kemenkes: `task1` = tiket diambil, `task2` = dipanggil ke loket, `task3` = selesai di loket. `task4`–`task7` (poli, dokter, farmasi) diisi sistem rumah sakit saat integrasi.
+
+### Socket.io dan data pasien
+
+- Perangkat umum (Display TV lewat `join:display`, Kiosk lewat `join:kiosk`) tidak perlu login dan hanya menerima data umum antrean: nomor tiket, poli, status, loket, dan jumlah panggilan. Nama pasien, No RM, dokter, dan petugas tidak dikirim.
+- Perangkat yang tersambung dengan cookie sesi petugas/admin yang masih berlaku otomatis masuk ruang petugas dan menerima data antrean lengkap. `join:loket`/`join:poli` hanya berlaku untuk perangkat yang login.
+- Setiap siaran dikirim sekali ke setiap perangkat walaupun perangkat itu ada di beberapa ruang.
 
 ## 6. Pengujian
 
