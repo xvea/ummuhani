@@ -218,6 +218,62 @@ describe('Display TV Real-Time (/display)', () => {
     expect(window.speechSynthesis.speak).not.toHaveBeenCalled()
   })
 
+  it('nomor besar yang dilewati dihapus dari tampilan utama dan diganti panggilan aktif loket lain (SRS AD #6)', async () => {
+    api.get.mockResolvedValueOnce(
+      respons([{ ...poliUmum, currentQueue: antrian('A-001', 'UMUM', 1) }, { ...poliAnak, currentQueue: antrian('B-001', 'ANAK', 2) }], antrian('A-001', 'UMUM', 1))
+    )
+    await bukaDisplay()
+    await waitFor(() => expect(screen.getByText('→ MENUJU KE LOKET 1')).toBeTruthy())
+
+    api.get.mockResolvedValue(respons([poliUmum, { ...poliAnak, currentQueue: antrian('B-001', 'ANAK', 2) }], antrian('B-001', 'ANAK', 2)))
+    await act(async () => {
+      mockSocket.trigger('queue:update', { actionType: 'skip', queue: { ...antrian('A-001', 'UMUM', 1), status_pendaftaran: 'skipped' } })
+    })
+    await waitFor(() => expect(screen.getByText('→ MENUJU KE LOKET 2')).toBeTruthy())
+    expect(screen.queryByText('A-001')).toBeNull()
+    expect(window.speechSynthesis.speak).not.toHaveBeenCalled()
+  })
+
+  it('nomor Batal tanpa panggilan lain: nomor besar kosong dengan keterangan menunggu panggilan', async () => {
+    api.get.mockResolvedValueOnce(respons([{ ...poliUmum, currentQueue: antrian('A-001', 'UMUM', 1) }], antrian('A-001', 'UMUM', 1)))
+    await bukaDisplay()
+    await waitFor(() => expect(screen.getByText('→ MENUJU KE LOKET 1')).toBeTruthy())
+
+    api.get.mockResolvedValue(respons([poliUmum], null))
+    await act(async () => {
+      mockSocket.trigger('queue:update', { actionType: 'cancel', queue: { ...antrian('A-001', 'UMUM', 1), status_pendaftaran: 'cancelled' } })
+    })
+    await waitFor(() => expect(screen.getByText('→ MENUNGGU PANGGILAN BERIKUTNYA')).toBeTruthy())
+    expect(screen.queryByText('DILAYANI')).toBeNull()
+  })
+
+  it('nomor dilewati yang bukan nomor besar tidak mengubah tampilan utama', async () => {
+    api.get.mockResolvedValueOnce(
+      respons([{ ...poliUmum, currentQueue: antrian('A-001', 'UMUM', 1) }, { ...poliAnak, currentQueue: antrian('B-001', 'ANAK', 2) }], antrian('B-001', 'ANAK', 2))
+    )
+    await bukaDisplay()
+    await waitFor(() => expect(screen.getByText('→ MENUJU KE LOKET 2')).toBeTruthy())
+    api.get.mockResolvedValue(respons([poliUmum, { ...poliAnak, currentQueue: antrian('B-001', 'ANAK', 2) }], antrian('B-001', 'ANAK', 2)))
+    await act(async () => {
+      mockSocket.trigger('queue:update', { actionType: 'skip', queue: { ...antrian('A-001', 'UMUM', 1), status_pendaftaran: 'skipped' } })
+    })
+    await new Promise((r) => setTimeout(r, 600))
+    expect(screen.getByText('→ MENUJU KE LOKET 2')).toBeTruthy()
+  })
+
+  it('nomor yang kembali ke antrean (Keputusan 21) muncul sebagai nomor berikutnya di kartu poli', async () => {
+    const a005 = { tiketreg: 'A-005', noantripoli: 5, poli: 'UMUM', status_pendaftaran: 'waiting' }
+    api.get.mockResolvedValueOnce(respons([{ ...poliUmum, totalMenunggu: 1, waitingQueue: [a005] }]))
+    await bukaDisplay()
+    await waitFor(() => expect(screen.getByText('Berikutnya: A-005')).toBeTruthy())
+    api.get.mockImplementation(() => new Promise(() => {}))
+    await act(async () => {
+      mockSocket.trigger('queue:update', { actionType: 'return', queue: { ...antrian('A-001', 'UMUM', null), status_pendaftaran: 'waiting' } })
+    })
+    // Nomor yang kembali memakai urutan aslinya, jadi menjadi nomor berikutnya di poli itu.
+    expect(screen.getByText('Berikutnya: A-001')).toBeTruthy()
+  })
+
   it('koneksi putus lalu tersambung lagi: bergabung ulang ke ruang display dan data dimuat ulang', async () => {
     api.get.mockResolvedValueOnce(respons([poliUmum]))
     await bukaDisplay()

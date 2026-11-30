@@ -100,3 +100,24 @@ test('data Display tidak memuat nama pasien, No RM, dokter, petugas, atau kode b
   assert.doesNotMatch(teks, /Budi Santoso|RM-000001|siti\.loket1|Siti Aminah|kodebooking|noindex/);
   assert.deepEqual(Object.keys(data.panggilanTerakhir).sort(), ['jumlah_panggil', 'loket', 'noantripoli', 'poli', 'status_pendaftaran', 'tiketreg']);
 });
+
+test('kartu poli Display: nomor menunggu paling awal per poli, termasuk nomor yang kembali setelah dilewati, tanpa data pasien', { skip: skipDb }, async () => {
+  await prisma.pasien.create({ data: { norm: 'RM-000002', nama: 'Sari Dewi' } });
+  await createQueue({ poliCode: 'UMUM', norm: 'RM-000002' });
+  for (const poliCode of ['ANAK', 'UMUM', 'UMUM', 'ANAK', 'UMUM', 'UMUM']) await createQueue({ poliCode });
+  let data = await ambilDisplay();
+  const nomor = (kode) => data.polies.find((poli) => poli.kode_poli === kode).waitingQueue.map((q) => q.tiketreg);
+  assert.deepEqual(nomor('UMUM'), ['A-001', 'A-002', 'A-003'], 'paling banyak 3, urutan panggil');
+  assert.deepEqual(nomor('ANAK'), ['B-001', 'B-002']);
+  assert.doesNotMatch(JSON.stringify(data), /Sari Dewi|RM-000002|kodebooking|noindex/);
+
+  // A-001 dipanggil lalu dilewati, 3 pasien lain dipanggil → A-001 kembali menjadi nomor berikutnya Poli Umum.
+  await callNext({ user: siti });
+  await skip('A-001', siti);
+  await jeda(10);
+  await callNext({ user: siti });
+  await callNext({ user: dewi });
+  await callNext({ user: { login: 'budi.loket3', grupuser: 'petugas', loket: 3 } });
+  data = await ambilDisplay();
+  assert.equal(nomor('UMUM')[0], 'A-001');
+});

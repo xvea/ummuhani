@@ -151,6 +151,27 @@ describe('Panel Loket: antrean bersama semua poli', () => {
     expect(urutan()).toEqual(['B-001', 'A-001', 'C-001', 'A-002'])
   })
 
+  it('daftar hanya 12 kartu yang paling perlu tindakan; nomor lain tetap bisa dicari', async () => {
+    const rows = [
+      ...Array.from({ length: 6 }, (_, i) => tiket(`A-${String(i + 1).padStart(3, '0')}`, 'done', { noindex: i + 1 })),
+      tiket('A-007', 'called', { noindex: 7, loket: 2 }),
+      tiket('A-008', 'called', { noindex: 8, loket: 1, petugas: 'siti.loket1' }),
+      ...Array.from({ length: 12 }, (_, i) => tiket(`A-${String(i + 9).padStart(3, '0')}`, 'waiting', { noindex: i + 9 })),
+    ]
+    dataLoket(rows)
+    const { container } = bukaPanel()
+    const kartu = () => [...container.querySelectorAll('[data-tiket]')].map((el) => el.dataset.tiket)
+    await waitFor(() => expect(kartu()).toHaveLength(12))
+    expect(kartu().slice(0, 3)).toEqual(['A-008', 'A-007', 'A-009'])
+    expect(kartu().some((t) => Number(t.slice(2)) <= 6)).toBe(false)
+    expect(container.textContent).toMatch(/Menampilkan\s*12\s*dari\s*20\s*antrian hari ini/)
+    expect(screen.getByRole('link', { name: /Lihat Seluruh 20 Pasien/ })).toBeTruthy()
+
+    fireEvent.change(screen.getByPlaceholderText('Cari No. Antrian...'), { target: { value: 'A-003' } })
+    await waitFor(() => expect(kartu()).toEqual(['A-003']))
+    expect(container.textContent).toMatch(/Menampilkan\s*1\s*dari\s*1\s*antrian yang cocok/)
+  })
+
   it('Panggil Berikutnya paling menonjol: satu baris penuh dan menampilkan jumlah menunggu', async () => {
     dataLoket([tiket('A-001', 'waiting'), tiket('A-002', 'waiting')])
     bukaPanel()
@@ -369,5 +390,27 @@ describe('Manajemen Antrian: Panggil Berikutnya ikut antrean bersama', () => {
     const tombol = await screen.findByRole('button', { name: /Panggil Antrian/ })
     fireEvent.click(tombol)
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/antrian/panggil', {}))
+  })
+
+  it('nomor Batal tampil "BATAL" (bukan Menunggu) dan pil Dilewati / Batal memuat keduanya', async () => {
+    pathname = '/dashboard/petugas/antrian'
+    const rows = [tiket('A-001', 'skipped', { jumlah_lewati: 1 }), tiket('A-002', 'cancelled', { jumlah_lewati: 2 }), tiket('A-003', 'waiting')]
+    api.get.mockImplementation((url) => {
+      if (url === '/auth/me') return Promise.resolve({ data: { success: true, data: petugas } })
+      if (String(url).startsWith('/antrian/display')) return Promise.resolve({ data: { success: true, data: { polies: [] } } })
+      if (String(url).startsWith('/antrian')) return Promise.resolve({ data: { success: true, data: rows } })
+      return Promise.resolve({ data: { success: true, data: [] } })
+    })
+    render(
+      <DashboardShell role="petugas">
+        <ManajemenAntrianPage />
+      </DashboardShell>
+    )
+    const baris = await screen.findByText('A-002')
+    expect(baris.closest('tr').textContent).toContain('BATAL')
+    fireEvent.click(screen.getByRole('button', { name: 'Dilewati / Batal (2)' }))
+    await waitFor(() => expect(screen.queryByText('A-003')).toBeNull())
+    expect(screen.getByText('A-001')).toBeTruthy()
+    expect(screen.getByText('A-002')).toBeTruthy()
   })
 })
