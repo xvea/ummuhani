@@ -73,3 +73,55 @@ export function keteranganDilewati(antrian) {
   }
   return 'Bisa dipanggil kembali'
 }
+
+// Daftar di Panel Loket hanya menampilkan kartu yang paling perlu tindakan (keputusan pengguna 30 Nov 2026):
+// sedang dilayani (loket ini dulu), lalu menunggu sesuai urutan panggil, lalu dilewati; sisa tempat diisi nomor
+// yang baru selesai/batal. Daftar lengkap ada di Manajemen Antrian ("Lihat Seluruh N Pasien").
+export const BATAS_KARTU_LOKET = 12
+const PRIORITAS_STATUS = { called: 0, waiting: 1, skipped: 2, done: 3, cancelled: 4 }
+
+const nomorUrut = (antrian) => (Number.isFinite(Number(antrian.noindex)) ? Number(antrian.noindex) : 0)
+const waktuAkhir = (antrian) =>
+  new Date(antrian.task?.task3 || antrian.waktu_dilewati || antrian.waktu_dipanggil || 0).getTime() || nomorUrut(antrian)
+
+function bandingkanKartu(a, b, user) {
+  const pa = PRIORITAS_STATUS[a.status_pendaftaran] ?? 5
+  const pb = PRIORITAS_STATUS[b.status_pendaftaran] ?? 5
+  if (pa !== pb) return pa - pb
+  if (a.status_pendaftaran === 'called') {
+    const milikA = milikLoketIni(a, user) ? 0 : 1
+    const milikB = milikLoketIni(b, user) ? 0 : 1
+    if (milikA !== milikB) return milikA - milikB
+  }
+  // Selesai dan Batal: yang terakhir diproses lebih dulu. Lainnya: urutan tiket diambil (= urutan panggil).
+  if (pa >= 3) return waktuAkhir(b) - waktuAkhir(a)
+  return nomorUrut(a) - nomorUrut(b) || String(a.tiketreg || '').localeCompare(String(b.tiketreg || ''))
+}
+
+export function susunDaftarLoket(queues, { user = null, statusFilter = 'all', cari = '', batas = BATAS_KARTU_LOKET } = {}) {
+  const teks = cari.trim().toLowerCase()
+  const cocok = queues.filter((q) => {
+    if (statusFilter !== 'all' && q.status_pendaftaran !== statusFilter) return false
+    if (!teks) return true
+    return (
+      String(q.tiketreg || '').toLowerCase().includes(teks) || String(q.pasien?.nama || '').toLowerCase().includes(teks)
+    )
+  })
+  const urut = [...cocok].sort((a, b) => bandingkanKartu(a, b, user))
+  if (urut.length <= batas) return { tampil: urut, jumlahCocok: cocok.length }
+
+  // Nomor yang dilewati selalu mendapat tempat (pasiennya bisa datang kapan saja untuk Panggil Langsung),
+  // tetapi paling sedikit 4 kartu tetap untuk pasien menunggu. Urutan tampil tidak berubah.
+  const per = (status) => urut.filter((q) => q.status_pendaftaran === status)
+  const dilayani = per('called').slice(0, batas)
+  const menunggu = per('waiting')
+  const dilewati = per('skipped')
+  let sisa = batas - dilayani.length
+  const jatahDilewati = Math.min(dilewati.length, Math.max(0, sisa - Math.min(menunggu.length, 4)))
+  const tampilMenunggu = menunggu.slice(0, sisa - jatahDilewati)
+  sisa -= tampilMenunggu.length
+  const tampilDilewati = dilewati.slice(0, sisa)
+  sisa -= tampilDilewati.length
+  const lainnya = urut.filter((q) => !['called', 'waiting', 'skipped'].includes(q.status_pendaftaran)).slice(0, sisa)
+  return { tampil: [...dilayani, ...tampilMenunggu, ...tampilDilewati, ...lainnya], jumlahCocok: cocok.length }
+}

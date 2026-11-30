@@ -2,14 +2,7 @@
 
 import Link from 'next/link'
 import { formatLoket } from '@/components/dashboard/menu'
-import { bisaDipanggilLangsung, keteranganDilewati, milikLoketIni } from '@/lib/antrian-loket'
-
-function urutanTiket(a, b) {
-  const na = Number(a.noindex)
-  const nb = Number(b.noindex)
-  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb
-  return String(a.tiketreg || '').localeCompare(String(b.tiketreg || ''))
-}
+import { bisaDipanggilLangsung, keteranganDilewati, milikLoketIni, susunDaftarLoket } from '@/lib/antrian-loket'
 
 const STATUS_STYLE = {
   done: {
@@ -68,20 +61,9 @@ export default function TodayQueueGridCard({
     cancelled: queues.filter((q) => q.status_pendaftaran === 'cancelled').length,
   }
 
-  // Urutan tiket diambil (= urutan panggil antrean bersama), sama untuk data dari server maupun dari Socket.io.
-  const filtered = [...queues].sort(urutanTiket).filter((q) => {
-    const matchStatus = statusFilter === 'all' || q.status_pendaftaran === statusFilter
-    const qText = searchQuery.trim().toLowerCase()
-    const matchSearch =
-      !qText ||
-      String(q.tiketreg || '')
-        .toLowerCase()
-        .includes(qText) ||
-      String(q.pasien?.nama || '')
-        .toLowerCase()
-        .includes(qText)
-    return matchStatus && matchSearch
-  })
+  // Hanya kartu yang paling perlu tindakan (maks. 12); urutan sama untuk data dari server maupun dari Socket.io.
+  const { tampil: filtered, jumlahCocok } = susunDaftarLoket(queues, { user, statusFilter, cari: searchQuery })
+  const filterAktif = statusFilter !== 'all' || searchQuery.trim() !== ''
 
   const chips = [
     { key: 'all', label: `Semua (${counts.all})`, dot: 'bg-slate-400' },
@@ -230,7 +212,8 @@ export default function TodayQueueGridCard({
       {/* Footer */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-sm text-slate-600">
         <span>
-          Menampilkan <strong>{filtered.length}</strong> dari <strong>{queues.length}</strong> antrian hari ini
+          Menampilkan <strong>{filtered.length}</strong> dari <strong>{jumlahCocok}</strong> antrian
+          {filterAktif ? ' yang cocok' : ' hari ini'}
         </span>
         <div className="flex items-center gap-2">
           <button
