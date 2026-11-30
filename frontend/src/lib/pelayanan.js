@@ -23,12 +23,13 @@ export function hitungRataPelayanan(daftarAntrian = []) {
       const mulai = antrian.task?.task2 || antrian.waktu_dipanggil
       const selesai = antrian.task?.task3
       if (!mulai || !selesai) return null
-      const detik = Math.round((new Date(selesai).getTime() - new Date(mulai).getTime()) / 1000)
-      return Number.isFinite(detik) && detik >= 0 ? detik : null
+      // Dihitung dalam milidetik; pembulatan ke detik hanya sekali di akhir agar rata-rata tidak bergeser.
+      const milidetik = new Date(selesai).getTime() - new Date(mulai).getTime()
+      return Number.isFinite(milidetik) && milidetik >= 0 ? milidetik : null
     })
-    .filter((detik) => detik !== null)
+    .filter((milidetik) => milidetik !== null)
 
   if (durasi.length === 0) return { detik: null, label: '--:--', jumlah: 0 }
-  const rata = Math.round(durasi.reduce((total, detik) => total + detik, 0) / durasi.length)
+  const rata = Math.round(durasi.reduce((total, milidetik) => total + milidetik, 0) / durasi.length / 1000)
   return { detik: rata, label: formatMenitDetik(rata), jumlah: durasi.length }
 }
