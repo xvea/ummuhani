@@ -159,3 +159,20 @@ test('API Panggil Berikutnya tanpa poli: siaran memuat loket petugas dan suara m
   const lagi = await request(app).post('/api/antrian/panggil').set('Cookie', cookie).send({});
   assert.equal(lagi.status, 409);
 });
+
+test('nomor yang belum dipanggil: Selesai/Lewati/Panggil Ulang memberi pesan status (AD #8), bukan "dilayani loket lain"', { skip: skipDb }, async () => {
+  await createQueue({ poliCode: 'UMUM' });
+  await assert.rejects(finish('A-001', siti), (error) => {
+    assert.equal(error.status, 400);
+    assert.equal(error.message, 'Antrian belum dipanggil / tidak sedang dilayani');
+    return true;
+  });
+  await assert.rejects(skip('A-001', siti), (error) => error.status === 400 && /setelah dipanggil/.test(error.message));
+  await assert.rejects(recall('A-001', siti), (error) => error.status === 400 && /berstatus called/.test(error.message));
+  // Nomor yang sudah selesai di loket lain juga mendapat pesan status.
+  await callNext({ user: dewi });
+  await finish('A-001', dewi);
+  await assert.rejects(finish('A-001', siti), (error) => error.status === 400);
+  const row = await prisma.pendaftaran.findFirst();
+  assert.equal(row.status_pendaftaran, 'done');
+});
