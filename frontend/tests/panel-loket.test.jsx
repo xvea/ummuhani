@@ -116,6 +116,41 @@ describe('Panel Loket: antrean bersama semua poli', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/antrian/panggil', {}))
   })
 
+  it('klik ganda yang cepat hanya mengirim satu panggilan dan tidak memunculkan kotak merah', async () => {
+    dataLoket([tiket('A-001', 'waiting'), tiket('A-002', 'waiting')])
+    let selesai
+    api.post.mockImplementation(
+      () => new Promise((resolve) => {
+        selesai = () => resolve({ data: { data: tiket('A-001', 'called', { loket: 1, petugas: 'siti.loket1', jumlah_panggil: 1 }) } })
+      })
+    )
+    bukaPanel()
+    const tombol = await screen.findByRole('button', { name: /Panggil Berikutnya/ })
+    await waitFor(() => expect(tombol.disabled).toBe(false))
+    // Dua klik di dalam satu act: tampilan belum sempat diperbarui di antara keduanya, seperti klik ganda di browser.
+    act(() => {
+      tombol.click()
+      tombol.click()
+    })
+    expect(api.post).toHaveBeenCalledTimes(1)
+    await act(async () => selesai())
+    await waitFor(() => expect(document.querySelector('[data-pesan]')).toBeTruthy())
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('daftar diurutkan menurut urutan tiket diambil, juga untuk tiket baru dari Socket.io', async () => {
+    dataLoket([
+      tiket('A-001', 'waiting', { noindex: 2 }),
+      tiket('B-001', 'waiting', { noindex: 1 }),
+      tiket('A-002', 'waiting', { noindex: 4 }),
+    ])
+    const { container } = bukaPanel()
+    const urutan = () => [...container.querySelectorAll('[data-tiket]')].map((el) => el.dataset.tiket)
+    await waitFor(() => expect(urutan()).toEqual(['B-001', 'A-001', 'A-002']))
+    act(() => socket.kirim('queue:update', { actionType: 'create', queue: tiket('C-001', 'waiting', { noindex: 3 }) }))
+    expect(urutan()).toEqual(['B-001', 'A-001', 'C-001', 'A-002'])
+  })
+
   it('Panggil Berikutnya paling menonjol: satu baris penuh dan menampilkan jumlah menunggu', async () => {
     dataLoket([tiket('A-001', 'waiting'), tiket('A-002', 'waiting')])
     bukaPanel()
