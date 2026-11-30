@@ -14,7 +14,7 @@ import { hitungRataPelayanan, targetPelayananDetik } from '@/lib/pelayanan'
 import { susunRekapAntrian } from '@/lib/rekap-antrian'
 import { useCetakLembar } from '@/lib/useCetakLembar'
 import { createKioskSocket, gabungRuang } from '@/lib/socket'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 // Aksi yang bisa membuat nomor dilewati kembali ke antrean (hitungan "kembali setelah N pasien" berubah).
 const AKSI_HITUNG_ULANG = ['call', 'skip', 'cancel', 'return']
@@ -30,6 +30,9 @@ export default function PanelLoketPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const { lembar: rekap, cetak: cetakRekap } = useCetakLembar()
+  // Kunci aksi langsung saat tombol ditekan: klik ganda yang cepat tidak mengirim permintaan kedua
+  // (tombol baru terkunci setelah tampilan diperbarui, klik kedua bisa lebih dulu terkirim).
+  const aksiBerjalan = useRef(false)
 
   // Daftar antrean bersama semua poli hari ini. `diam` = tanpa ikon muat (pembaruan di latar belakang).
   const fetchQueues = useCallback(async ({ diam = false } = {}) => {
@@ -54,6 +57,7 @@ export default function PanelLoketPage() {
       setPesan(null)
       setErrorMsg('')
       setActionLoading(null)
+      aksiBerjalan.current = false
     },
     []
   )
@@ -122,6 +126,8 @@ export default function PanelLoketPage() {
   const loketLabel = formatLoket(user?.loket) || 'Loket 01'
 
   const runAction = async (type, requestFn) => {
+    if (aksiBerjalan.current) return
+    aksiBerjalan.current = true
     setActionLoading(type)
     setErrorMsg('')
     try {
@@ -139,6 +145,7 @@ export default function PanelLoketPage() {
     } catch (err) {
       if (!sesiBerakhir(err)) setErrorMsg(err?.response?.data?.message || 'Gagal memproses aksi antrian.')
     } finally {
+      aksiBerjalan.current = false
       setActionLoading(null)
     }
   }

@@ -4,6 +4,13 @@ import Link from 'next/link'
 import { formatLoket } from '@/components/dashboard/menu'
 import { bisaDipanggilLangsung, keteranganDilewati, milikLoketIni } from '@/lib/antrian-loket'
 
+function urutanTiket(a, b) {
+  const na = Number(a.noindex)
+  const nb = Number(b.noindex)
+  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb
+  return String(a.tiketreg || '').localeCompare(String(b.tiketreg || ''))
+}
+
 const STATUS_STYLE = {
   done: {
     card: 'border-emerald-300 bg-emerald-50',
@@ -61,7 +68,8 @@ export default function TodayQueueGridCard({
     cancelled: queues.filter((q) => q.status_pendaftaran === 'cancelled').length,
   }
 
-  const filtered = queues.filter((q) => {
+  // Urutan tiket diambil (= urutan panggil antrean bersama), sama untuk data dari server maupun dari Socket.io.
+  const filtered = [...queues].sort(urutanTiket).filter((q) => {
     const matchStatus = statusFilter === 'all' || q.status_pendaftaran === statusFilter
     const qText = searchQuery.trim().toLowerCase()
     const matchSearch =
