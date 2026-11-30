@@ -47,4 +47,14 @@ describe('Rata pelayanan loket (F29, Keputusan 5)', () => {
     expect(targetPelayananDetik('0')).toBe(300)
     expect(formatMenitDetik(300)).toBe('05:00')
   })
+
+  it('rata-rata dihitung dari waktu asli lalu dibulatkan sekali (data uji nyata Chat 7: 5,83 + 3,59 + 3,64 detik = 00:04)', () => {
+    const selesai = (mulai, akhir) => ({ status_pendaftaran: 'done', task: { task2: mulai, task3: akhir } })
+    const hasil = hitungRataPelayanan([
+      selesai('2026-11-29T15:27:01.482Z', '2026-11-29T15:27:07.312Z'),
+      selesai('2026-11-29T15:27:07.619Z', '2026-11-29T15:27:11.208Z'),
+      selesai('2026-11-29T15:27:08.960Z', '2026-11-29T15:27:12.600Z'),
+    ])
+    expect(hasil).toEqual({ detik: 4, label: '00:04', jumlah: 3 })
+  })
 })

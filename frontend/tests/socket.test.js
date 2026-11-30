@@ -57,6 +57,16 @@ describe('Koneksi Socket.io', () => {
     expect(socket.off).toHaveBeenCalledWith('connect', expect.any(Function))
   })
 
+  it('halaman petugas (tanpa nama ruang) hanya memuat ulang data saat tersambung lagi', async () => {
+    const { gabungRuang } = await import('@/lib/socket')
+    const socket = buatSocketPalsu()
+    const muatUlang = vi.fn()
+    gabungRuang(socket, null, muatUlang)
+    socket.handlers.connect()
+    expect(socket.emit).not.toHaveBeenCalled()
+    expect(muatUlang).toHaveBeenCalledTimes(1)
+  })
+
   it('langsung bergabung bila socket sudah tersambung', async () => {
     const { gabungRuang } = await import('@/lib/socket')
     const socket = buatSocketPalsu({ connected: true })

@@ -26,6 +26,7 @@ vi.mock('@/lib/socket', () => ({
     off: vi.fn(),
     disconnect: vi.fn(),
   }),
+  gabungRuang: () => () => {},
 }))
 
 const petugas = { login: 'siti.loket1', namalengkap: 'Siti Aminah', grupuser: 'petugas', loket: 1 }
@@ -223,11 +224,11 @@ describe('Panel Loket: status loket, Cetak Rekap, dan Lihat Seluruh Pasien', () 
     expect(container.querySelector('[data-status-loket="kosong"]').className).toContain('timbul-abu')
   })
 
-  it('kartu Dilewati tidak menjanjikan pasien bisa dipanggil kembali sebelum aturannya dibuat', async () => {
-    dataLoket([])
+  it('kartu Dilewati / Batal memisahkan nomor yang bisa dipanggil kembali dan yang Batal (Keputusan 21)', async () => {
+    dataLoket([tiket('A-001', 'skipped', { jumlah_lewati: 1 }), tiket('A-002', 'cancelled', { jumlah_lewati: 2 }), tiket('A-003', 'skipped')])
     const { container } = render(<PanelLoketPage />)
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/antrian'))
-    expect(container.querySelector('[data-kartu="DILEWATI / BATAL"]').textContent).toContain('Tidak hadir saat dipanggil')
+    await waitFor(() => expect(container.querySelector('[data-kartu="DILEWATI / BATAL"]').textContent).toContain('3'))
+    expect(container.querySelector('[data-kartu="DILEWATI / BATAL"]').textContent).toContain('2 bisa dipanggil kembali · 1 batal')
   })
 
   it('Lihat Seluruh Pasien membuka halaman Manajemen Antrian', async () => {
