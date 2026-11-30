@@ -145,18 +145,25 @@ export default function ActiveTicketControlCard({
           type="button"
           onClick={onFinish}
           disabled={!hasActive || isBusy}
-          className="interaksi-rs flex items-center justify-center gap-2 rounded-xl bg-[#0D631B] px-4 py-3.5 text-sm font-extrabold text-white shadow-[0_3px_0_rgba(6,61,16,0.45)] hover:bg-[#094a14] disabled:cursor-not-allowed disabled:opacity-50"
+          className="interaksi-rs col-span-2 flex items-center justify-center gap-2 rounded-xl bg-[#0D631B] px-4 py-3.5 text-sm font-extrabold text-white shadow-[0_3px_0_rgba(6,61,16,0.45)] hover:bg-[#094a14] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {actionLoading === 'done' ? 'Menyimpan...' : 'Selesai Melayani'}
         </button>
 
+        {/* Tombol utama loket: paling menonjol, satu baris penuh. */}
         <button
           type="button"
           onClick={onCallNext}
           disabled={hasActive || waitingCount === 0 || isBusy}
-          className="interaksi-rs flex items-center justify-center gap-2 rounded-xl bg-[#15803D] px-4 py-3.5 text-sm font-extrabold text-white shadow-[0_3px_0_rgba(6,61,16,0.45)] hover:bg-[#0D631B] disabled:cursor-not-allowed disabled:opacity-50"
+          className="interaksi-rs col-span-2 flex items-center justify-center gap-2.5 rounded-xl bg-[#15803D] px-4 py-4 text-base font-extrabold text-white shadow-[0_4px_0_rgba(6,61,16,0.45)] hover:bg-[#0D631B] disabled:cursor-not-allowed disabled:opacity-50"
         >
+          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07" />
+          </svg>
           {actionLoading === 'call' ? 'Memanggil...' : 'Panggil Berikutnya'}
+          {!hasActive && waitingCount > 0 && (
+            <span className="rounded-full bg-white/20 px-2 py-0.5 text-sm">{waitingCount} menunggu</span>
+          )}
         </button>
       </div>
     </div>

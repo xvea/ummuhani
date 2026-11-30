@@ -13,9 +13,11 @@ export function createKioskSocket() {
 
 // Bergabung ke ruang Socket.io setiap kali tersambung, termasuk setelah koneksi putus lalu tersambung lagi
 // (ruang hilang saat koneksi putus). `onTersambung` dipanggil juga agar data yang terlewat dimuat ulang.
+// Halaman petugas memakai `event` null: ruang petugas diberikan Backend dari sesi login saat tersambung,
+// jadi cukup memuat ulang data yang terlewat.
 export function gabungRuang(socket, event, onTersambung) {
   const gabung = () => {
-    socket.emit(event)
+    if (event) socket.emit(event)
     onTersambung?.()
   }
   socket.on('connect', gabung)

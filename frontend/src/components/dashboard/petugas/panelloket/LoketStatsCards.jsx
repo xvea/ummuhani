@@ -39,9 +39,10 @@ export default function LoketStatsCards({ stats }) {
     },
     {
       label: 'DILEWATI / BATAL',
-      value: stats.skipped,
+      value: stats.skipped + (stats.batal || 0),
       unit: 'Pasien',
-      sub: 'Tidak hadir saat dipanggil',
+      // Keputusan 21: nomor Dilewati kembali ke antrean / bisa dipanggil langsung; Batal = sudah melewati batas lewati.
+      sub: `${stats.skipped} bisa dipanggil kembali · ${stats.batal || 0} batal`,
       color: 'text-red-700',
       timbul: 'timbul-merah',
       dot: 'bg-red-600',

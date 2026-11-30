@@ -12,6 +12,9 @@ import { formatLoket, MENU, menuAktif } from './menu'
 
 const SesiContext = createContext({ user: null })
 
+// Jarak pengecekan sesi berkala (milidetik).
+export const INTERVAL_CEK_SESI = 60 * 1000
+
 // Data pengguna yang sedang login untuk halaman di dalam dashboard.
 export function useSesi() {
   return useContext(SesiContext)
@@ -166,12 +169,28 @@ export default function DashboardShell({ role, children }) {
   useEffect(() => {
     let aktif = true
     // Bila sesi sudah berakhir, modul API mengarahkan ke /login?sesi=berakhir.
-    api
-      .get('/auth/me')
-      .then((res) => aktif && setUser(res.data.data))
-      .catch(() => {})
+    // Data pengguna hanya diganti bila isinya berubah (misalnya nomor loket dipindah Admin).
+    const periksaSesi = () =>
+      api
+        .get('/auth/me')
+        .then((res) => {
+          if (!aktif) return
+          const baru = res.data.data
+          setUser((lama) => (JSON.stringify(lama) === JSON.stringify(baru) ? lama : baru))
+        })
+        .catch(() => {})
+    periksaSesi()
+    // B27: sesi juga diperiksa berkala dan saat jendela dibuka lagi, sehingga sesi yang berakhir (login di perangkat
+    // lain, akun dinonaktifkan Admin, waktu habis) langsung diarahkan ke Login walaupun petugas tidak menekan apa pun.
+    const timer = setInterval(periksaSesi, INTERVAL_CEK_SESI)
+    const saatTampil = () => {
+      if (document.visibilityState === 'visible') periksaSesi()
+    }
+    document.addEventListener('visibilitychange', saatTampil)
     return () => {
       aktif = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', saatTampil)
     }
   }, [])
 

@@ -1,6 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import { formatLoket } from '@/components/dashboard/menu'
+import { bisaDipanggilLangsung, keteranganDilewati, milikLoketIni } from '@/lib/antrian-loket'
 
 const STATUS_STYLE = {
   done: {
@@ -27,6 +29,13 @@ const STATUS_STYLE = {
     label: 'Dilewati',
     badge: 'text-red-700',
   },
+  // Batal (Keputusan 21): sudah melewati batas lewati, status akhir – abu-abu agar berbeda dari Dilewati yang masih bisa kembali.
+  cancelled: {
+    card: 'border-slate-300 bg-slate-100',
+    code: 'text-slate-500 line-through decoration-2',
+    label: 'Batal',
+    badge: 'text-slate-600',
+  },
 }
 
 export default function TodayQueueGridCard({
@@ -38,6 +47,10 @@ export default function TodayQueueGridCard({
   onRefresh,
   loading,
   onPrint,
+  user = null,
+  onCallDirect,
+  bisaPanggilLangsung = false,
+  actionLoading = null,
 }) {
   const counts = {
     all: queues.length,
@@ -45,6 +58,7 @@ export default function TodayQueueGridCard({
     called: queues.filter((q) => q.status_pendaftaran === 'called').length,
     waiting: queues.filter((q) => q.status_pendaftaran === 'waiting').length,
     skipped: queues.filter((q) => q.status_pendaftaran === 'skipped').length,
+    cancelled: queues.filter((q) => q.status_pendaftaran === 'cancelled').length,
   }
 
   const filtered = queues.filter((q) => {
@@ -67,6 +81,7 @@ export default function TodayQueueGridCard({
     { key: 'called', label: `Sedang Dilayani (${counts.called})`, dot: 'bg-sky-600' },
     { key: 'waiting', label: `Menunggu (${counts.waiting})`, dot: 'bg-amber-500' },
     { key: 'skipped', label: `Dilewati (${counts.skipped})`, dot: 'bg-red-600' },
+    { key: 'cancelled', label: `Batal (${counts.cancelled})`, dot: 'bg-slate-500' },
   ]
 
   return (
@@ -138,16 +153,24 @@ export default function TodayQueueGridCard({
             {filtered.map((item) => {
               const style = STATUS_STYLE[item.status_pendaftaran] || STATUS_STYLE.waiting
               const isBpjs = (item.jenisantrian || 'Umum').toLowerCase() === 'bpjs'
+              const dilayaniLoketLain = item.status_pendaftaran === 'called' && !milikLoketIni(item, user)
+              const pernahDilewati =
+                ['skipped', 'cancelled'].includes(item.status_pendaftaran) || Number(item.jumlah_lewati) > 0
+              const panggilLangsung = Boolean(onCallDirect) && bisaDipanggilLangsung(item)
               return (
                 <div
                   key={item.tiketreg || item.noindex}
+                  data-tiket={item.tiketreg}
+                  data-status={item.status_pendaftaran}
                   className={`flex flex-col justify-between rounded-2xl border-[1.5px] p-3 shadow-[0_2px_0_rgba(52,84,120,0.15)] transition ${style.card}`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className={`text-base font-black tracking-tight tabular-nums ${style.code}`}>
                       {item.tiketreg}
                     </span>
-                    <span className={`text-xs font-extrabold uppercase ${style.badge}`}>{style.label}</span>
+                    <span className={`text-xs font-extrabold uppercase ${style.badge}`}>
+                      {dilayaniLoketLain && item.loket ? formatLoket(item.loket) : style.label}
+                    </span>
                   </div>
 
                   <div className="mt-2 flex items-center justify-between gap-1 text-xs">
@@ -162,6 +185,33 @@ export default function TodayQueueGridCard({
                   <p className="mt-2 truncate text-xs font-bold text-slate-700">
                     {item.pasien?.nama || item.poliRef?.poli || item.poli}
                   </p>
+
+                  {pernahDilewati && (
+                    <p
+                      className={`mt-1 truncate text-xs font-semibold ${
+                        item.status_pendaftaran === 'cancelled' ? 'text-slate-600' : 'text-red-700'
+                      }`}
+                    >
+                      {keteranganDilewati(item)}
+                    </p>
+                  )}
+
+                  {panggilLangsung && (
+                    <button
+                      type="button"
+                      onClick={() => onCallDirect(item.tiketreg)}
+                      disabled={!bisaPanggilLangsung}
+                      aria-label={`Panggil langsung ${item.tiketreg}`}
+                      title={
+                        bisaPanggilLangsung
+                          ? 'Pasien datang ke loket: panggil nomor ini sekarang'
+                          : 'Selesaikan atau lewati pasien yang sedang dilayani terlebih dahulu'
+                      }
+                      className="interaksi-rs mt-2 rounded-lg border-[1.5px] border-red-300 bg-white px-2 py-1.5 text-xs font-extrabold text-red-700 shadow-[0_2px_0_rgba(180,35,24,0.2)] hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {actionLoading === 'langsung' ? 'Memanggil...' : 'Panggil Langsung'}
+                    </button>
+                  )}
                 </div>
               )
             })}

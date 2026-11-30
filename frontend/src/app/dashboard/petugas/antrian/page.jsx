@@ -142,20 +142,13 @@ export default function ManajemenAntrianPage() {
   }
 
   const handleCallNext = async () => {
-    const targetPoli =
-      (poliFilter !== 'all' ? poliFilter : null) ||
-      queues.find((q) => q.status_pendaftaran === 'waiting')?.poli ||
-      (user?.poli ? String(user.poli).split(',')[0].trim() : null)
-
-    if (!targetPoli) {
-      setErrorMsg('Tidak ada antrian menunggu untuk dipanggil.')
-      return
-    }
+    // Antrean bersama semua poli: tanpa filter poli, Backend memanggil tiket menunggu paling awal.
+    const targetPoli = poliFilter !== 'all' ? poliFilter : null
 
     setCalling(true)
     setErrorMsg('')
     try {
-      await api.post('/antrian/panggil', { poli: targetPoli })
+      await api.post('/antrian/panggil', targetPoli ? { poli: targetPoli } : {})
       await fetchData(dateFilter)
     } catch (err) {
       setErrorMsg(err?.response?.data?.message || 'Gagal memanggil antrian berikutnya.')

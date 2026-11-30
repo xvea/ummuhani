@@ -1,6 +1,6 @@
 'use client'
 
-export default function AudioCallBanner({ activeTicket, loketLabel, waitingCount = 0, onDismiss, dismissed }) {
+export default function AudioCallBanner({ activeTicket, loketLabel, waitingCount = 0, dilewatiCount = 0, onDismiss, dismissed }) {
   if (dismissed) return null
 
   if (activeTicket) {
@@ -73,7 +73,9 @@ export default function AudioCallBanner({ activeTicket, loketLabel, waitingCount
             <>
               <p className="font-extrabold text-slate-800">Belum ada pasien menunggu</p>
               <p className="text-slate-600">
-                Semua antrian hari ini sudah diproses. Nomor baru dari Kiosk akan muncul otomatis di daftar.
+                {dilewatiCount > 0
+                  ? `${dilewatiCount} nomor dilewati bisa dipanggil langsung dari daftar bila pasiennya datang ke loket. Nomor baru dari Kiosk akan muncul otomatis.`
+                  : 'Semua antrian hari ini sudah diproses. Nomor baru dari Kiosk akan muncul otomatis di daftar.'}
               </p>
             </>
           )}
