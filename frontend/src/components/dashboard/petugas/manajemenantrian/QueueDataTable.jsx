@@ -5,6 +5,8 @@ const STATUS_BADGE = {
   waiting: { label: 'MENUNGGU', cls: 'bg-amber-100 text-amber-800', codeCls: 'bg-amber-100 text-amber-900' },
   done: { label: 'SELESAI', cls: 'bg-emerald-100 text-[#0D631B]', codeCls: 'bg-slate-100 text-slate-700' },
   skipped: { label: 'DILEWATI', cls: 'bg-red-100 text-red-700', codeCls: 'bg-red-100 text-red-800' },
+  // Batal (Keputusan 21): sudah melewati batas lewati.
+  cancelled: { label: 'BATAL', cls: 'bg-slate-200 text-slate-700', codeCls: 'bg-slate-100 text-slate-500 line-through' },
 }
 
 export default function QueueDataTable({ rows, page, totalPages, totalCount, onPageChange }) {

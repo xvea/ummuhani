@@ -83,7 +83,8 @@ export default function ManajemenAntrianPage() {
       waiting: queues.filter((q) => q.status_pendaftaran === 'waiting').length,
       called: queues.filter((q) => q.status_pendaftaran === 'called').length,
       done: queues.filter((q) => q.status_pendaftaran === 'done').length,
-      skipped: queues.filter((q) => q.status_pendaftaran === 'skipped').length,
+      // Pil "Dilewati / Batal" menghitung keduanya (Keputusan 21).
+      skipped: queues.filter((q) => ['skipped', 'cancelled'].includes(q.status_pendaftaran)).length,
     }),
     [queues]
   )
@@ -95,7 +96,9 @@ export default function ManajemenAntrianPage() {
       if (penjaminFilter !== 'all' && (row.jenisantrian || 'Umum').toLowerCase() !== penjaminFilter.toLowerCase()) {
         return false
       }
-      if (statusFilter !== 'all' && row.status_pendaftaran !== statusFilter) return false
+      if (statusFilter === 'skipped') {
+        if (!['skipped', 'cancelled'].includes(row.status_pendaftaran)) return false
+      } else if (statusFilter !== 'all' && row.status_pendaftaran !== statusFilter) return false
       if (qText) {
         const match =
           String(row.tiketreg || '').toLowerCase().includes(qText) ||

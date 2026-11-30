@@ -366,7 +366,7 @@ const HITUNGAN_KOSONG = Object.freeze({ totalAntrianHariIni: 0, totalMenunggu: 0
 export async function getDisplayState(poliCode) {
   if (poliCode) poliCode = String(poliCode).trim().toUpperCase();
   const date = todayDate();
-  const [polies, active, counts, petugasLoket] = await prisma.$transaction([
+  const [polies, active, counts, petugasLoket, menunggu] = await prisma.$transaction([
     prisma.poli.findMany({
       orderBy: [{ urutan: 'asc' }, { poli: 'asc' }],
       select: { kode_poli: true, poli: true, aktifonline: true, huruf_antrian: true, lokasi: true, urutan: true }
@@ -382,6 +382,12 @@ export async function getDisplayState(poliCode) {
     prisma.user.findMany({
       where: { grupuser: 'petugas', aktif: 1, loket: { not: null } },
       distinct: ['loket'], select: { loket: true }
+    }),
+    // Nomor menunggu per poli dalam urutan panggil antrean bersama (nomor yang kembali setelah dilewati ikut di urutan aslinya).
+    prisma.pendaftaran.findMany({
+      where: { tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.WAITING, ...(poliCode ? { poli: poliCode } : {}) },
+      orderBy: { noindex: 'asc' },
+      select: { tiketreg: true, noantripoli: true, poli: true, status_pendaftaran: true, loket: true, jumlah_panggil: true }
     })
   ]);
   const countsByPoli = new Map();
@@ -417,6 +423,8 @@ export async function getDisplayState(poliCode) {
       const current = active.find((queue) => queue.poli === poli.kode_poli);
       return {
         ...poli, currentQueue: current ? dataAntrianPublik(current) : null,
+        // "Berikutnya" di kartu poli Display: 3 nomor menunggu paling awal poli ini (data umum, tanpa data pasien).
+        waitingQueue: menunggu.filter((queue) => queue.poli === poli.kode_poli).slice(0, 3).map(dataAntrianPublik),
         ...(countsByPoli.get(poli.kode_poli) ?? { ...HITUNGAN_KOSONG })
       };
     })

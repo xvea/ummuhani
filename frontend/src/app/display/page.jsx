@@ -107,7 +107,9 @@ export default function DisplayPage() {
     lanjutkanSuara()
   }
 
-  const fetchInitialDisplay = useCallback(async () => {
+  // `panggilan`: 'awal' = pakai panggilan terbaru bila ada (saat tersambung), 'tetap' = hanya perbarui kartu poli,
+  // 'isiKosong' = bila nomor besar sedang kosong (nomornya baru dilewati/batal), isi dengan panggilan aktif terbaru.
+  const fetchInitialDisplay = useCallback(async ({ panggilan = 'awal' } = {}) => {
     try {
       const res = await api.get('/antrian/display')
       const rawPolies = res.data?.data?.polies || []
@@ -120,7 +122,8 @@ export default function DisplayPage() {
       setPolies(openPolies)
 
       const terbaru = res.data?.data?.panggilanTerakhir || openPolies.find((p) => p.currentQueue)?.currentQueue
-      if (terbaru) setActiveCall(terbaru)
+      if (panggilan === 'isiKosong') setActiveCall((prev) => prev || terbaru || null)
+      else if (panggilan === 'awal' && terbaru) setActiveCall(terbaru)
     } catch (err) {
       console.error('Gagal memuat data awal display:', err)
     }
@@ -167,7 +170,13 @@ export default function DisplayPage() {
   useEffect(() => {
     const socket = createKioskSocket()
     // Bergabung ulang ke ruang display dan memuat ulang data setiap kali tersambung, termasuk setelah koneksi putus.
-    const lepasRuang = gabungRuang(socket, 'join:display', fetchInitialDisplay)
+    const lepasRuang = gabungRuang(socket, 'join:display', () => fetchInitialDisplay())
+    let timerMuat = null
+    // Jumlah menunggu per poli disamakan dengan server setelah perubahan status (nomor dilewati bisa kembali ke antrean).
+    const muatUlangNanti = (panggilan = 'tetap') => {
+      clearTimeout(timerMuat)
+      timerMuat = setTimeout(() => fetchInitialDisplay({ panggilan }), 400)
+    }
 
     const handleConnect = () => {
       setSocketConnected(true)
@@ -207,11 +216,25 @@ export default function DisplayPage() {
             }
           }
 
-          if (actionType === 'skip' || actionType === 'done') {
+          if (actionType === 'skip' || actionType === 'cancel' || actionType === 'done') {
             const isSameCurrent = p.currentQueue?.tiketreg === queue.tiketreg
             return {
               ...p,
               currentQueue: isSameCurrent ? null : p.currentQueue,
+            }
+          }
+
+          // Nomor yang dilewati kembali ke antrean (Keputusan 21).
+          if (actionType === 'return') {
+            const exists = waitingQueue.some((w) => w.tiketreg === queue.tiketreg)
+            // Kembali di urutan aslinya (nomor tiket lebih kecil = lebih dulu).
+            const nextWaiting = exists
+              ? waitingQueue
+              : [...waitingQueue, queue].sort((a, b) => (Number(a.noantripoli) || 0) - (Number(b.noantripoli) || 0))
+            return {
+              ...p,
+              waitingQueue: nextWaiting,
+              totalMenunggu: (Number(p.totalMenunggu) || 0) + (exists ? 0 : 1),
             }
           }
 
@@ -221,6 +244,14 @@ export default function DisplayPage() {
 
       if (actionType === 'call' || actionType === 'recall') {
         setActiveCall({ ...queue })
+      }
+
+      // SRS AD #6: nomor yang dilewati (atau Batal) dihapus dari tampilan utama, diganti panggilan aktif lain bila ada.
+      if (actionType === 'skip' || actionType === 'cancel') {
+        setActiveCall((prev) => (prev?.tiketreg === queue.tiketreg ? null : prev))
+        muatUlangNanti('isiKosong')
+      } else if (actionType !== 'create' && actionType !== 'recall') {
+        muatUlangNanti('tetap')
       }
     }
 
@@ -285,6 +316,7 @@ export default function DisplayPage() {
       socket.off('queue:tts', handleQueueTts)
       socket.off('poli:update', handlePoliChange)
       socket.off('poli:status', handlePoliChange)
+      clearTimeout(timerMuat)
       socket.disconnect()
     }
   }, [fetchInitialDisplay, speakAnnouncement])
@@ -294,7 +326,11 @@ export default function DisplayPage() {
   const heroPoliName = (activePoliObj?.poli || 'POLIKLINIK UTAMA').toUpperCase()
   const heroDoctor = activePoliObj?.namadokter || null
   const heroLokasi = (activePoliObj?.lokasi || 'LANTAI 1 • RUANG PENDAFTARAN').toUpperCase()
-  const heroLoketText = activeCall?.loket ? `MENUJU KE LOKET ${activeCall.loket}` : 'MENUJU KE RUANG PERIKSA'
+  const heroLoketText = !activeCall
+    ? 'MENUNGGU PANGGILAN BERIKUTNYA'
+    : activeCall.loket
+      ? `MENUJU KE LOKET ${activeCall.loket}`
+      : 'MENUJU KE RUANG PERIKSA'
   const currentSlide = HEALTH_SLIDES[slideIndex]
   // Semua kartu poli dalam satu baris: makin banyak poli buka, angka sedikit diperkecil agar tidak terpotong.
   const banyakPoli = polies.length > 4

@@ -37,6 +37,7 @@ export default function RekapAntrianCetak({ rekap }) {
               ['Sedang dilayani', ringkasan.dilayani],
               ['Selesai', ringkasan.selesai],
               ['Dilewati', ringkasan.dilewati],
+              ['Batal', ringkasan.batal ?? 0],
               ['Rata lama layanan', ringkasan.rataPelayanan],
             ].map(([label, nilai]) => (
               <td key={label} className="border border-black px-[1.5mm] py-[1mm]">

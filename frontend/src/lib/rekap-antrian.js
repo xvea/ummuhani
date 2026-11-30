@@ -7,6 +7,15 @@ export const LABEL_STATUS = {
   called: 'Sedang dilayani',
   done: 'Selesai',
   skipped: 'Dilewati',
+  cancelled: 'Batal',
+}
+
+// Status di lembar rekap; nomor yang pernah dilewati diberi keterangan berapa kali (Keputusan 21).
+export function statusRekap(antrian) {
+  const label = LABEL_STATUS[antrian.status_pendaftaran] || antrian.status_pendaftaran || '-'
+  const lewati = Number(antrian.jumlah_lewati) || 0
+  if (lewati === 0) return label
+  return antrian.status_pendaftaran === 'skipped' ? `${label} (${lewati}×)` : `${label} (dilewati ${lewati}×)`
 }
 
 // Jam WIB (HH:MM) dari waktu ISO; '-' bila kosong.
@@ -26,8 +35,12 @@ function lamaPelayanan(antrian) {
 }
 
 export function susunRekapAntrian({ antrian = [], loket, petugas, waktu = new Date() }) {
-  const urut = [...antrian].sort((a, b) =>
-    String(a.jamdatang || '').localeCompare(String(b.jamdatang || '')) || String(a.tiketreg).localeCompare(String(b.tiketreg))
+  // Urutan tiket diambil (noindex) = urutan antrean bersama; jam tiket hanya sampai menit.
+  const urut = [...antrian].sort(
+    (a, b) =>
+      (Number(a.noindex) || 0) - (Number(b.noindex) || 0) ||
+      String(a.jamdatang || '').localeCompare(String(b.jamdatang || '')) ||
+      String(a.tiketreg).localeCompare(String(b.tiketreg))
   )
   const hitung = (status) => antrian.filter((a) => a.status_pendaftaran === status).length
   return {
@@ -41,6 +54,7 @@ export function susunRekapAntrian({ antrian = [], loket, petugas, waktu = new Da
       dilayani: hitung('called'),
       selesai: hitung('done'),
       dilewati: hitung('skipped'),
+      batal: hitung('cancelled'),
       rataPelayanan: hitungRataPelayanan(antrian).label,
     },
     baris: urut.map((a, i) => ({
@@ -49,7 +63,7 @@ export function susunRekapAntrian({ antrian = [], loket, petugas, waktu = new Da
       jenis: String(a.jenisantrian || 'UMUM').toUpperCase() === 'BPJS' ? 'BPJS' : 'Umum',
       poli: a.poliRef?.poli || a.poli || '-',
       pasien: a.pasien?.nama || '-',
-      status: LABEL_STATUS[a.status_pendaftaran] || a.status_pendaftaran || '-',
+      status: statusRekap(a),
       jamTiket: a.jamdatang ? String(a.jamdatang).slice(0, 5) : '-',
       jamDipanggil: jamWib(a.task?.task2 || a.waktu_dipanggil),
       jamSelesai: a.status_pendaftaran === 'done' ? jamWib(a.task?.task3) : '-',
