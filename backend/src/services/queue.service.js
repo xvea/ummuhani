@@ -309,8 +309,9 @@ export async function callDirect(tiketreg, user, date = todayDate()) {
 
 export async function recall(tiketreg, user, date = todayDate()) {
   const queue = await fetchQueue(tiketreg, date);
-  assertMilikLoket(queue, user);
+  // Status dulu (AD #8: nomor yang belum dipanggil → "belum dipanggil"), baru pemilik loket.
   assertQueueStatus(queue.status_pendaftaran, QUEUE_STATUS.CALLED, 'Hanya antrian berstatus called yang dapat dipanggil ulang');
+  assertMilikLoket(queue, user);
   // Status tetap called; hanya jumlah panggilan yang bertambah.
   const changed = await prisma.pendaftaran.updateMany({
     where: { noindex: queue.noindex, status_pendaftaran: QUEUE_STATUS.CALLED },
@@ -324,8 +325,9 @@ export async function recall(tiketreg, user, date = todayDate()) {
 // beberapa pasien lain dipanggil); setelah batas lewati (ANTRIAN_MAKS_LEWATI) → `cancelled` (Batal, status akhir).
 export async function skip(tiketreg, user, date = todayDate()) {
   const queue = await fetchQueue(tiketreg, date);
-  assertMilikLoket(queue, user);
+  // Status dulu (AD #8: nomor yang belum dipanggil → "belum dipanggil"), baru pemilik loket.
   assertQueueStatus(queue.status_pendaftaran, QUEUE_STATUS.CALLED, 'Antrian hanya dapat dilewati setelah dipanggil');
+  assertMilikLoket(queue, user);
   const { maksLewati } = aturanLewati();
   const jumlahLewati = queue.jumlah_lewati + 1;
   const batal = jumlahLewati >= maksLewati;
@@ -343,8 +345,9 @@ export async function skip(tiketreg, user, date = todayDate()) {
 
 export async function finish(tiketreg, user, date = todayDate()) {
   const queue = await fetchQueue(tiketreg, date);
-  assertMilikLoket(queue, user);
+  // Status dulu (AD #8: nomor yang belum dipanggil → "belum dipanggil"), baru pemilik loket.
   assertQueueStatus(queue.status_pendaftaran, QUEUE_STATUS.CALLED, 'Antrian belum dipanggil / tidak sedang dilayani');
+  assertMilikLoket(queue, user);
   await prisma.$transaction(async (tx) => {
     const changed = await tx.pendaftaran.updateMany({
       where: { noindex: queue.noindex, status_pendaftaran: QUEUE_STATUS.CALLED },
