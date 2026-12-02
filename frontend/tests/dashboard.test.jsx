@@ -89,13 +89,14 @@ describe('Kerangka dashboard Petugas Loket', () => {
     expect(penanda.style.opacity).toBe('0')
   })
 
-  it('menu yang halamannya belum dibuat tidak bisa diklik', () => {
+  it('semua menu Admin sudah bisa dibuka (halaman Chat 10–11 selesai)', () => {
     pathname = '/dashboard/admin'
     sesi(admin)
     render(<KerangkaDashboard role="admin">isi</KerangkaDashboard>)
-    const rekap = screen.getByText('Rekap Antrian').closest('[aria-disabled]')
-    expect(rekap.getAttribute('aria-disabled')).toBe('true')
-    expect(screen.getByText('Rekap Antrian').closest('a')).toBeNull()
+    for (const label of ['Dashboard', 'Rekap Antrian', 'Manajemen Poli', 'Manajemen Pegawai']) {
+      expect(screen.getByText(label).closest('a')).toBeTruthy()
+    }
+    expect(document.querySelector('[aria-disabled="true"]')).toBeNull()
   })
 
   it('menampilkan isi halaman dan data pengguna untuk halaman di dalamnya', async () => {

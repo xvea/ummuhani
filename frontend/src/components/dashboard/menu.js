@@ -17,9 +17,9 @@ export const MENU = {
     label: 'Administrator',
     item: [
       { href: '/dashboard/admin', label: 'Dashboard', keterangan: 'Ikhtisar & Statistik Antrian', ikon: 'dashboard', siap: true },
-      { href: '/dashboard/admin/rekap', label: 'Rekap Antrian', keterangan: 'Laporan & Analisis Waktu', ikon: 'rekap', siap: false },
+      { href: '/dashboard/admin/rekap', label: 'Rekap Antrian', keterangan: 'Laporan & Analisis Waktu', ikon: 'rekap', siap: true },
       { href: '/dashboard/admin/poli', label: 'Manajemen Poli', keterangan: 'Pengaturan & Poliklinik', ikon: 'poli', siap: true },
-      { href: '/dashboard/admin/pegawai', label: 'Manajemen Pegawai', keterangan: 'Kelola Petugas & Akses', ikon: 'pegawai', siap: false },
+      { href: '/dashboard/admin/pegawai', label: 'Manajemen Pegawai', keterangan: 'Kelola Petugas & Akses', ikon: 'pegawai', siap: true },
     ],
   },
 }

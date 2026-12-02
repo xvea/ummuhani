@@ -615,6 +615,12 @@ html[data-tema='gelap'] .saklar-tema .ikon-bulan {
   margin: 12mm 10mm;
 }
 
+/* Laporan Rekap Antrian Admin: banyak kolom, jadi A4 mendatar. */
+@page laporan-a4 {
+  size: A4 landscape;
+  margin: 10mm 10mm;
+}
+
 @media print {
   .cetak-bukti-80 {
     page: bukti-80;
@@ -622,6 +628,10 @@ html[data-tema='gelap'] .saklar-tema .ikon-bulan {
 
   .cetak-rekap-a4 {
     page: rekap-a4;
+  }
+
+  .cetak-laporan-a4 {
+    page: laporan-a4;
   }
 
   body:has(> .lembar-cetak) > :not(.lembar-cetak) {
