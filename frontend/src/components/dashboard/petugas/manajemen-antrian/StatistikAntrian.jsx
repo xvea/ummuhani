@@ -1,36 +1,44 @@
 'use client'
 
-export default function StatistikAntrian({ stats }) {
+// `stats` null = data belum/tidak dapat dimuat: angka ditampilkan '–', bukan 0.
+// `hariIni` false = petugas melihat tanggal lain, label tidak menyebut "hari ini".
+export default function StatistikAntrian({ stats, hariIni = true }) {
+  const kosong = !stats
+  const angka = (nilai) => (kosong ? '–' : nilai)
   const cards = [
     {
-      label: 'TOTAL HARI INI',
-      value: stats.total,
+      label: hariIni ? 'TOTAL HARI INI' : 'TOTAL TANGGAL INI',
+      value: angka(stats?.total),
       unit: 'Pasien',
-      sub: 'Seluruh tiket terdaftar',
+      sub: 'Seluruh tiket dari Kiosk',
       color: 'text-slate-800',
       timbul: 'timbul-abu',
     },
     {
       label: 'SEDANG DILAYANI',
-      value: stats.called,
+      value: angka(stats?.called),
       unit: 'Pasien',
-      sub: 'Aktif di loket / poli',
+      sub: 'Dipanggil ke loket',
       color: 'text-sky-700',
       timbul: 'timbul-biru',
     },
     {
       label: 'MENUNGGU ANTRIAN',
-      value: stats.waiting,
+      value: angka(stats?.waiting),
       unit: 'Pasien',
       sub: 'Dalam antrean aktif',
       color: 'text-amber-700',
       timbul: 'timbul-amber',
     },
     {
-      label: 'SELESAI BEROBAT',
-      value: stats.done,
+      label: 'SELESAI DI LOKET',
+      value: angka(stats?.done),
       unit: 'Pasien',
-      sub: stats.total > 0 ? `${Math.round((stats.done / stats.total) * 100)}% dari total hari ini` : '0% selesai',
+      sub: kosong
+        ? 'Data belum dimuat'
+        : stats.total > 0
+          ? `${Math.round((stats.done / stats.total) * 100)}% dari total ${hariIni ? 'hari ini' : 'tanggal ini'}`
+          : '0% selesai',
       color: 'text-[#0D631B]',
       timbul: 'timbul-hijau',
     },

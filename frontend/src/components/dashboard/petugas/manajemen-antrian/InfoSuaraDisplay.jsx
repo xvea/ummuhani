@@ -22,7 +22,7 @@ export default function InfoSuaraDisplay({ loketLabel }) {
         <div>
           <p className="text-sm font-black text-slate-800">Suara Panggilan & Layar TV Ruang Tunggu</p>
           <p className="text-sm font-medium text-slate-600">
-            Suara panggilan otomatis Bahasa Indonesia aktif • {loketLabel || 'Loket 01'}
+            Panggilan dibunyikan di Layar TV Ruang Tunggu • {loketLabel || 'Loket 01'}
           </p>
         </div>
       </div>

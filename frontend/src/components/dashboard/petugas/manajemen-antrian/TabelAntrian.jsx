@@ -1,5 +1,8 @@
 'use client'
 
+import { formatLoket } from '@/components/dashboard/menu'
+import { tulisanDokter, tulisanPasien } from '@/lib/manajemen-antrian'
+
 const STATUS_BADGE = {
   called: { label: 'SEDANG DILAYANI', cls: 'bg-sky-100 text-sky-800', codeCls: 'bg-sky-100 text-sky-900' },
   waiting: { label: 'MENUNGGU', cls: 'bg-amber-100 text-amber-800', codeCls: 'bg-amber-100 text-amber-900' },
@@ -9,7 +12,7 @@ const STATUS_BADGE = {
   cancelled: { label: 'BATAL', cls: 'bg-slate-200 text-slate-700', codeCls: 'bg-slate-100 text-slate-500 line-through' },
 }
 
-export default function TabelAntrian({ rows, page, totalPages, totalCount, onPageChange }) {
+export default function TabelAntrian({ rows, page, totalPages, totalCount, onPageChange, kosongTotal = false }) {
   return (
     <div className="overflow-hidden kotak-timbul rounded-3xl">
       <div className="overflow-x-auto">
@@ -30,7 +33,7 @@ export default function TabelAntrian({ rows, page, totalPages, totalCount, onPag
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="px-4 py-10 text-center font-semibold text-slate-500">
-                  Tidak ada data antrian yang sesuai dengan filter.
+                  {kosongTotal ? 'Belum ada antrian pada tanggal ini.' : 'Tidak ada data antrian yang sesuai dengan filter.'}
                 </td>
               </tr>
             ) : (
@@ -45,7 +48,9 @@ export default function TabelAntrian({ rows, page, totalPages, totalCount, onPag
                       </span>
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-600">{row.norm || '-'}</td>
-                    <td className="px-4 py-3 font-bold text-slate-800">{row.pasien?.nama || 'Pasien Pendaftaran'}</td>
+                    <td className={`px-4 py-3 ${row.pasien?.nama ? 'font-bold text-slate-800' : 'text-xs font-semibold text-slate-500 italic'}`}>
+                      {tulisanPasien(row)}
+                    </td>
                     <td className="px-4 py-3">
                       <span className="block font-extrabold text-sky-800">{row.poliRef?.poli || row.poli}</span>
                       {row.poliRef?.lokasi && (
@@ -53,7 +58,7 @@ export default function TabelAntrian({ rows, page, totalPages, totalCount, onPag
                       )}
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-600">
-                      {row.dokterRef?.namadokter || 'Dokter Poli'}
+                      {tulisanDokter(row)}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -68,6 +73,9 @@ export default function TabelAntrian({ rows, page, totalPages, totalCount, onPag
                       <span className={`rounded-full px-2.5 py-1 text-xs font-extrabold uppercase ${st.cls}`}>
                         {st.label}
                       </span>
+                      {row.loket && ['called', 'done'].includes(row.status_pendaftaran) && (
+                        <span className="mt-1 block text-xs font-semibold text-slate-500">{formatLoket(row.loket)}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-bold text-slate-700 tabular-nums">
                       {row.jamdatang ? `${String(row.jamdatang).slice(0, 5)} WIB` : '--:-- WIB'}
