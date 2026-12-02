@@ -2,6 +2,12 @@
 
 import { hitungUsia } from '@/lib/bukti-pendaftaran'
 
+// NIK dan No. BPJS sering ditempel dari kartu dengan spasi/titik/tanda hubung: hanya angkanya yang disimpan.
+// Tanpa maxLength di input, agar tempelan "3303 0141 0195 0006" tidak terpotong sebelum spasinya dibuang.
+function hanyaAngka(nilai, panjang) {
+  return String(nilai).replace(/\D/g, '').slice(0, panjang)
+}
+
 export default function FormIdentitasPasien({ form, todayIso, onChange, mode = 'lama' }) {
   const pasienBaru = mode === 'baru'
   const ageLabel = hitungUsia(form.tanggalLahir, todayIso)
@@ -90,9 +96,9 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
             <input
               type="text"
               inputMode="numeric"
-              maxLength={16}
+              autoComplete="off"
               value={form.nik}
-              onChange={(e) => onChange('nik', e.target.value)}
+              onChange={(e) => onChange('nik', hanyaAngka(e.target.value, 16))}
               placeholder="330301..."
               className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
             />
@@ -105,9 +111,9 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
             <input
               type="text"
               inputMode="numeric"
-              maxLength={13}
+              autoComplete="off"
               value={form.noBpjs}
-              onChange={(e) => onChange('noBpjs', e.target.value)}
+              onChange={(e) => onChange('noBpjs', hanyaAngka(e.target.value, 13))}
               placeholder="0001234567891"
               className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
             />

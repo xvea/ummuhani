@@ -1,5 +1,6 @@
 'use client'
 
+import PesanSementara from '@/components/PesanSementara'
 import { useSesi } from '@/components/dashboard/KerangkaDashboard'
 import { formatLoket } from '@/components/dashboard/menu'
 import BuktiPendaftaranCetak from '@/components/dashboard/petugas/pendaftaran-pasien/BuktiPendaftaranCetak'
@@ -24,6 +25,7 @@ import {
 } from '@/lib/pendaftaran'
 import { createKioskSocket, gabungRuang } from '@/lib/socket'
 import { useCetakLembar } from '@/lib/useCetakLembar'
+import Link from 'next/link'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 function getTodayIso() {
@@ -31,14 +33,15 @@ function getTodayIso() {
 }
 
 // Isian awal untuk tiket yang sedang dilayani: poli, penjamin, dan tanggal berobat mengikuti tiket (Keputusan 20 B–D).
+// Tiket yang sudah pernah disimpan membawa dokter dan keterangannya, agar bisa dikoreksi (Keputusan 20 F).
 function createInitialForm(tiket = null) {
   return {
     ...IDENTITAS_KOSONG,
     jenisPenjamin: penjaminDariTiket(tiket),
     poli: tiket?.poli || '',
-    dokter: '',
+    dokter: tiket?.dokter || '',
     tanggalBerobat: String(tiket?.tanggalberobat || '').slice(0, 10),
-    keterangan: '',
+    keterangan: tiket?.keterangan || '',
   }
 }
 
@@ -70,6 +73,10 @@ export default function PendaftaranPasienPage() {
   const [todayIso, setTodayIso] = useState('')
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  // Pesan berhasil simpan: kotak melayang di kanan atas (terlihat walau halaman sedang digulir ke tombol Simpan).
+  const [pesanSimpan, setPesanSimpan] = useState(null)
+  const kotakGalat = useRef(null)
+  const kunciDimuat = useRef(null)
   // Kunci simpan langsung saat tombol ditekan: klik ganda yang cepat tidak mengirim permintaan kedua.
   const simpanBerjalan = useRef(false)
   // Bukti dicetak setelah lembarnya tampil, bukan di tengah proses simpan (lihat useCetakLembar).
@@ -113,13 +120,45 @@ export default function PendaftaranPasienPage() {
     setLookupError('')
     setPemilikNik(null)
     setSearching(false)
-    if (kunci) setFeedback(null)
+    if (kunci) {
+      setFeedback(null)
+      setPesanSimpan(null)
+    }
   }
 
   // Jawaban pencarian yang dikirim untuk tiket sebelumnya diabaikan.
   useEffect(() => {
     urutCari.current += 1
   }, [kunci])
+
+  // Tiket yang sudah didaftarkan (halaman dibuka lagi, atau setelah pindah perangkat): data pasiennya
+  // langsung dibuka di Pasien Lama agar petugas bisa mengoreksi selama tiket masih dilayani.
+  const normTiket = activeTicket?.norm || null
+  useEffect(() => {
+    if (kunciDimuat.current === kunci) return
+    kunciDimuat.current = kunci
+    if (!kunci || !normTiket) return
+    const urut = ++urutCari.current
+    ;(async () => {
+      try {
+        const res = await api.get(`/pasien/${encodeURIComponent(normTiket)}`)
+        const pasien = res.data?.data
+        if (urut !== urutCari.current || !pasien) return
+        setFoundPatient(pasien)
+        setKataCari(pasien.norm)
+        setForm((prev) => ({ ...prev, ...isianDariPasien(pasien) }))
+      } catch (err) {
+        if (urut === urutCari.current && !sesiBerakhir(err)) {
+          setLookupError('Data pasien tiket ini tidak dapat dibuka. Cari ulang dengan No. RM.')
+        }
+      }
+    })()
+  }, [kunci, normTiket])
+
+  // Pesan galat dibawa ke layar: tombol Simpan ada di bawah, pesannya di atas formulir.
+  useEffect(() => {
+    if (feedback?.type === 'error') kotakGalat.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }, [feedback])
 
   // Dokter poli tiket ini yang praktik hari ini. `poli` dicatat agar hasil poli lama tidak dipakai untuk tiket baru.
   const muatDokter = useCallback(async (kodePoli) => {
@@ -149,6 +188,7 @@ export default function PendaftaranPasienPage() {
   useLayoutEffect(
     () => () => {
       setFeedback(null)
+      setPesanSimpan(null)
       setSaving(false)
       simpanBerjalan.current = false
     },
@@ -237,6 +277,7 @@ export default function PendaftaranPasienPage() {
     setPemilikNik(null)
     setSearching(false)
     setFeedback(null)
+    setPesanSimpan(null)
   }
 
   const handleSearchPatient = async () => {
@@ -327,19 +368,33 @@ export default function PendaftaranPasienPage() {
         isianPendaftaran(form, mode)
       )
       const hasil = res.data?.data || {}
-      const norm = hasil.pasien?.norm || form.norm
+      const pasien = hasil.pasien?.norm ? hasil.pasien : null
+      const norm = pasien?.norm || form.norm
       const namaDokter = hasil.dokterRef?.namadokter || ''
-      setForm((prev) => ({ ...prev, norm }))
+      // Data pasien dari Backend (sudah dirapikan, misalnya spasi NIK dibuang) menggantikan isian.
+      const isianTersimpan = { ...form, ...(pasien ? isianDariPasien(pasien) : { norm }) }
+      setForm(isianTersimpan)
       setAntrianDipanggil((prev) => gabungAntrian(prev, hasil))
-      setFeedback({
-        type: 'success',
-        message: `${hasil.pasien_baru ? 'Pasien baru terdaftar' : 'Data pendaftaran tersimpan'} dengan No. RM ${norm} untuk tiket ${tiket.tiketreg}.`,
+      // Pasien baru yang sudah tersimpan kini pasien lama: koreksi berikutnya memperbarui pasien yang sama.
+      if (pasien) {
+        urutCari.current += 1
+        setMode('lama')
+        setFoundPatient(pasien)
+        setKataCari(pasien.norm)
+        setHasilCari(null)
+        setPemilikNik(null)
+        setLookupError('')
+      }
+      setPesanSimpan({
+        id: Date.now(),
+        judul: hasil.pasien_baru ? 'Pasien baru terdaftar' : 'Pendaftaran tersimpan',
+        detail: `${hasil.pasien_baru ? 'Pasien baru terdaftar' : 'Data pendaftaran tersimpan'} dengan No. RM ${norm} untuk tiket ${tiket.tiketreg}.`,
       })
 
       if (shouldPrint) {
         setBukti(
           susunBuktiPendaftaran({
-            form: { ...form, norm, dokter: namaDokter },
+            form: { ...isianTersimpan, dokter: namaDokter },
             poli: hasil.poliRef || tiket.poliRef,
             tiket: { ...tiket, ...hasil },
             loket: loketLabel,
@@ -381,8 +436,52 @@ export default function PendaftaranPasienPage() {
         onMuatUlang={muatTiket}
       />
 
+      {pesanSimpan && (
+        <PesanSementara
+          key={pesanSimpan.id}
+          durasi={8000}
+          onTutup={() => setPesanSimpan(null)}
+          className="fixed top-20 right-8 z-30 w-[28rem] max-w-[calc(100vw-4rem)]"
+        >
+          {(tutup) => (
+            <div
+              data-testid="pesan-simpan"
+              className="kotak-timbul timbul-hijau flex items-start gap-3 rounded-2xl px-4 py-3.5 shadow-[0_12px_32px_rgba(15,23,42,0.22)]"
+            >
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[#0D631B]">
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" d="M5 13l4 4L19 7" />
+                </svg>
+              </span>
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-extrabold text-slate-800">{pesanSimpan.judul}</p>
+                <p className="mt-0.5 text-slate-700">{pesanSimpan.detail}</p>
+                <p className="mt-1 text-xs font-semibold text-slate-600">
+                  Data masih bisa dikoreksi selama tiket dilayani. Setelah pasien diarahkan ke poli,{' '}
+                  <Link href="/dashboard/petugas" className="font-extrabold text-[#0D631B] underline underline-offset-2">
+                    Selesaikan di Panel Loket
+                  </Link>
+                  .
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={tutup}
+                aria-label="Tutup pesan"
+                className="rounded-lg p-1 text-slate-500 transition hover:bg-white/60 hover:text-slate-700"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          )}
+        </PesanSementara>
+      )}
+
       {feedback && (
         <div
+          ref={kotakGalat}
           role={feedback.type === 'error' ? 'alert' : 'status'}
           className={`flex items-start justify-between rounded-xl border px-4 py-3 text-xs font-bold ${
             feedback.type === 'error'

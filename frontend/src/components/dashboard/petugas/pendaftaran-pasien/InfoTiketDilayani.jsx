@@ -71,6 +71,14 @@ export default function InfoTiketDilayani({ activeTicket, loketLabel, memuat = f
           PENDAFTARAN RAWAT JALAN AKTIF
         </span>
         {namaPoli && <span className="font-bold text-slate-600">Tujuan: {namaPoli}</span>}
+        {activeTicket.norm && (
+          <span
+            data-testid="tiket-terdaftar"
+            className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-extrabold text-emerald-800 tabular-nums"
+          >
+            Sudah didaftarkan · No. RM {activeTicket.norm}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-amber-300 bg-amber-50 px-3.5 py-2 text-sm">

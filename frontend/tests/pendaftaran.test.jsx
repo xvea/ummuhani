@@ -561,3 +561,109 @@ describe('Pasien Lama dan Pasien Baru (Chat 8 Langkah 4)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+describe('Sesudah simpan dan koreksi (Chat 8 Langkah 5)', () => {
+  const nama = () => screen.getByPlaceholderText('Nama lengkap sesuai KTP')
+  const rina = {
+    norm: '000006',
+    nama: 'Rina Wulandari',
+    nik: '3303014101950006',
+    no_bpjs: '0001234567896',
+    tgllahir: '1995-01-01',
+    jenis_kelamin: 'P',
+    telp: '081234567896',
+    alamat: 'Jl. Mawar 6',
+  }
+  const jawabSimpan = (extra = {}) => ({
+    data: {
+      success: true,
+      data: { ...tiket('A001'), norm: '000006', pasien: rina, pasien_baru: true, dokterRef: null, ...extra },
+    },
+  })
+
+  it('Pasien Baru tersimpan: pesan melayang dengan No. RM dan tautan Panel Loket, lalu pindah ke Pasien Lama', async () => {
+    dataServer({ rows: [tiket('A001')] })
+    api.put.mockResolvedValueOnce(jawabSimpan())
+    buka()
+    await waitFor(() => expect(tombolSimpan().disabled).toBe(false))
+    isiPasienBaru()
+    // NIK diketik dengan spasi; Backend menyimpannya tanpa spasi.
+    fireEvent.change(screen.getByPlaceholderText('330301...'), { target: { value: '3303 0141 0195 0006' } })
+    fireEvent.click(tombolSimpan())
+
+    const pesan = await screen.findByTestId('pesan-simpan')
+    expect(pesan.textContent).toMatch(/Pasien baru terdaftar dengan No\. RM 000006 untuk tiket A001/)
+    expect(within(pesan).getByRole('link', { name: 'Selesaikan di Panel Loket' }).getAttribute('href')).toBe('/dashboard/petugas')
+    expect(pesan.closest('[role="status"]').className).toMatch(/fixed/)
+
+    expect(screen.getByRole('tab', { name: /Pasien Lama/ }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('000006', { selector: 'span.tabular-nums' })).toBeTruthy()
+    expect(screen.getByText(/PASIEN DITEMUKAN/)).toBeTruthy()
+    expect(screen.getByPlaceholderText('330301...').value).toBe('3303014101950006')
+    expect(nama().value).toBe('Rina Wulandari')
+    await waitFor(() => expect(screen.getByTestId('tiket-terdaftar').textContent).toMatch(/Sudah didaftarkan · No\. RM 000006/))
+
+    // Koreksi: dikirim sebagai Pasien Lama dengan No. RM yang sama, tidak membuat pasien kedua.
+    api.put.mockResolvedValueOnce(jawabSimpan({ pasien: { ...rina, telp: '081299998888' }, pasien_baru: false }))
+    fireEvent.change(screen.getByPlaceholderText('0812-3456-7890'), { target: { value: '081299998888' } })
+    fireEvent.click(tombolSimpan())
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2))
+    expect(api.put.mock.calls[1][1].pasien).toMatchObject({ mode: 'lama', norm: '000006', telp: '081299998888' })
+    await waitFor(() => expect(screen.getByTestId('pesan-simpan').textContent).toMatch(/Data pendaftaran tersimpan dengan No\. RM 000006/))
+  })
+
+  it('tiket yang sudah didaftarkan dibuka lagi: pasien, dokter, dan keterangan tiket terisi untuk koreksi', async () => {
+    dataServer({ rows: [tiket('A001', { norm: '000003', dokter: 'DOK-1', keterangan: 'Kontrol tensi', jenisantrian: 'UMUM' })] })
+    buka()
+    await waitFor(() => expect(nama().value).toBe('Budi Hartono'))
+    expect(screen.getByRole('tab', { name: /Pasien Lama/ }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText(/PASIEN DITEMUKAN/)).toBeTruthy()
+    expect(screen.getByTestId('tiket-terdaftar').textContent).toMatch(/No\. RM 000003/)
+    expect(screen.getByPlaceholderText(/Catatan keluhan/).value).toBe('Kontrol tensi')
+    expect(screen.getByRole('radio', { name: /Pasien Umum/ }).checked).toBe(true)
+    await waitFor(() => expect(screen.getByLabelText('Dokter Pemeriksa & Jam Praktik').value).toBe('DOK-1'))
+    expect(api.get).toHaveBeenCalledWith('/pasien/000003')
+  })
+
+  it('tiket baru tanpa pasien tidak membuka data pasien apa pun', async () => {
+    dataServer({ rows: [tiket('A001')] })
+    buka()
+    await waitFor(() => expect(tombolSimpan().disabled).toBe(false))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(api.get.mock.calls.some(([url]) => url.startsWith('/pasien'))).toBe(false)
+    expect(screen.queryByTestId('tiket-terdaftar')).toBeNull()
+  })
+
+  it('pesan galat dibawa ke layar karena tombol Simpan berada di bawah formulir', async () => {
+    const gulir = vi.fn()
+    Element.prototype.scrollIntoView = gulir
+    dataServer({ rows: [tiket('A001')] })
+    api.put.mockRejectedValue({ response: { status: 400, data: { message: 'NIK wajib diisi' } } })
+    buka()
+    await waitFor(() => expect(tombolSimpan().disabled).toBe(false))
+    fireEvent.click(screen.getByRole('tab', { name: /Pasien Baru/ }))
+    fireEvent.click(tombolSimpan())
+    const alert = await screen.findByRole('alert')
+    await waitFor(() => expect(gulir).toHaveBeenCalled())
+    expect(gulir.mock.contexts.at(-1)).toBe(alert)
+    delete Element.prototype.scrollIntoView
+  })
+
+  it('NIK dan No. BPJS yang ditempel dengan spasi/titik/tanda hubung disimpan angkanya saja, tanpa terpotong', async () => {
+    dataServer({ rows: [tiket('A001')] })
+    buka()
+    await waitFor(() => expect(tombolSimpan().disabled).toBe(false))
+    fireEvent.click(screen.getByRole('tab', { name: /Pasien Baru/ }))
+    const nik = screen.getByPlaceholderText('330301...')
+    const bpjs = screen.getByPlaceholderText('0001234567891')
+    expect(nik.getAttribute('maxlength')).toBeNull()
+    fireEvent.change(nik, { target: { value: '3303 0141.0195-0006' } })
+    expect(nik.value).toBe('3303014101950006')
+    fireEvent.change(nik, { target: { value: '33030141019500069999' } })
+    expect(nik.value).toBe('3303014101950006')
+    fireEvent.change(bpjs, { target: { value: '0001 2345 6789 6' } })
+    expect(bpjs.value).toBe('0001234567896')
+    fireEvent.change(bpjs, { target: { value: 'abc' } })
+    expect(bpjs.value).toBe('')
+  })
+})
