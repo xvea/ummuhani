@@ -12,7 +12,13 @@ function keteranganDokter({ status, data }) {
   return tidakHadir ? `${tidakHadir} dokter ditandai tidak hadir hari ini dan tidak bisa dipilih.` : ''
 }
 
-export default function FormPoliDokter({ form, namaPoli, daftarDokter = { status: 'kosong', data: [] }, onChange }) {
+export default function FormPoliDokter({
+  form,
+  namaPoli,
+  daftarDokter = { status: 'kosong', data: [] },
+  peringatanDokter = '',
+  onChange,
+}) {
   return (
     <div className="kotak-timbul rounded-3xl p-6">
       <div className="mb-5 flex items-center justify-between">
@@ -113,6 +119,15 @@ export default function FormPoliDokter({ form, namaPoli, daftarDokter = { status
           <p data-testid="info-dokter" className="mt-1 text-xs font-medium text-slate-500">
             {keteranganDokter(daftarDokter)}
           </p>
+          {peringatanDokter && (
+            <p
+              role="status"
+              data-testid="peringatan-dokter"
+              className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800"
+            >
+              {peringatanDokter}
+            </p>
+          )}
         </div>
 
         {/* Tanggal Berobat: hari ini (Keputusan 20 D) */}

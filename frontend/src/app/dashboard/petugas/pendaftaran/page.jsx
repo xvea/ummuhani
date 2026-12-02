@@ -75,6 +75,8 @@ export default function PendaftaranPasienPage() {
   const [feedback, setFeedback] = useState(null)
   // Pesan berhasil simpan: kotak melayang di kanan atas (terlihat walau halaman sedang digulir ke tombol Simpan).
   const [pesanSimpan, setPesanSimpan] = useState(null)
+  // Dokter terpilih yang baru ditandai tidak hadir dari perangkat lain (F46): keterangan kuning.
+  const [peringatanDokter, setPeringatanDokter] = useState('')
   const kotakGalat = useRef(null)
   const kunciDimuat = useRef(null)
   // Kunci simpan langsung saat tombol ditekan: klik ganda yang cepat tidak mengirim permintaan kedua.
@@ -113,6 +115,7 @@ export default function PendaftaranPasienPage() {
   if (kunci !== kunciTerakhir) {
     setKunciTerakhir(kunci)
     setForm(createInitialForm(activeTicket))
+    setPeringatanDokter('')
     setMode('lama')
     setKataCari('')
     setHasilCari(null)
@@ -167,8 +170,10 @@ export default function PendaftaranPasienPage() {
       const res = await api.get(`/poli/${encodeURIComponent(kodePoli)}/dokter-hari-ini`)
       const data = Array.isArray(res.data?.data?.dokter) ? res.data.data.dokter : []
       setDokter({ poli: kodePoli, status: 'siap', data })
+      return data
     } catch (err) {
       if (!sesiBerakhir(err)) setDokter({ poli: kodePoli, status: 'gagal', data: [] })
+      return null
     }
   }, [])
 
@@ -190,6 +195,7 @@ export default function PendaftaranPasienPage() {
       setFeedback(null)
       setPesanSimpan(null)
       setSaving(false)
+      setPeringatanDokter('')
       simpanBerjalan.current = false
     },
     []
@@ -198,9 +204,13 @@ export default function PendaftaranPasienPage() {
   // Socket.io: tiket dipanggil/selesai di Panel Loket (perangkat mana pun) langsung terlihat di sini.
   // Setelah koneksi putus lalu tersambung lagi, tiket dan jadwal dokter dimuat ulang.
   const poliRef = useRef(poliTiket)
+  const dokterDipilihRef = useRef(form.dokter)
   useEffect(() => {
     poliRef.current = poliTiket
   }, [poliTiket])
+  useEffect(() => {
+    dokterDipilihRef.current = form.dokter
+  }, [form.dokter])
 
   useEffect(() => {
     let active = true
@@ -224,13 +234,33 @@ export default function PendaftaranPasienPage() {
       setAntrianDipanggil((prev) => gabungAntrian(prev, queue))
       muatUlangNanti()
     }
+    // Kehadiran/jadwal dokter poli tiket ini diubah dari perangkat lain (Jadwal Dokter, Admin): daftar dokter dimuat
+    // ulang; dokter terpilih yang menjadi tidak hadir dikosongkan dengan keterangan kuning (F46).
+    const handlePoliStatus = async (payload = {}) => {
+      const kodePoli = poliRef.current
+      if (!active || !kodePoli) return
+      if (payload.poli?.kode_poli && payload.poli.kode_poli !== kodePoli) return
+      const data = await muatDokter(kodePoli)
+      const dipilih = dokterDipilihRef.current
+      if (!active || !data || !dipilih) return
+      const terpilih = data.find((d) => d.kodedokter === dipilih)
+      if (terpilih?.hadir) return
+      setForm((prev) => (prev.dokter === dipilih ? { ...prev, dokter: '' } : prev))
+      setPeringatanDokter(
+        `${terpilih?.namadokter || 'Dokter yang dipilih'} ${
+          terpilih ? 'baru saja ditandai tidak hadir hari ini' : 'tidak lagi praktik hari ini'
+        }. Pilihan dokter dikosongkan – pilih dokter lain atau biarkan dokter jaga poliklinik.`
+      )
+    }
     socket.on('queue:update', handleQueueUpdate)
+    socket.on('poli:status', handlePoliStatus)
 
     return () => {
       active = false
       clearTimeout(timer)
       lepasRuang()
       socket.off('queue:update', handleQueueUpdate)
+      socket.off('poli:status', handlePoliStatus)
       socket.disconnect()
     }
   }, [muatTiket, muatDokter])
@@ -255,6 +285,7 @@ export default function PendaftaranPasienPage() {
 
   const handleFieldChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }))
+    if (field === 'dokter') setPeringatanDokter('')
     if (field === 'nik' && mode === 'baru') periksaNik(value)
   }
 
@@ -538,6 +569,7 @@ export default function PendaftaranPasienPage() {
             form={form}
             namaPoli={activeTicket?.poliRef?.poli || activeTicket?.poli}
             daftarDokter={daftarDokter}
+            peringatanDokter={peringatanDokter}
             onChange={handleFieldChange}
           />
         </div>

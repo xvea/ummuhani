@@ -667,3 +667,55 @@ describe('Sesudah simpan dan koreksi (Chat 8 Langkah 5)', () => {
     expect(bpjs.value).toBe('')
   })
 })
+
+describe('Pendaftaran: kehadiran dokter real-time (F46, Chat 9)', () => {
+  beforeEach(() => {
+    api.get.mockReset()
+    for (const key of Object.keys(socket.handlers)) delete socket.handlers[key]
+  })
+
+  const pilihan = (kode) => document.querySelector(`#dokter-pemeriksa option[value="${kode}"]`)
+
+  it('dokter yang ditandai tidak hadir di perangkat lain langsung tidak bisa dipilih', async () => {
+    dataServer({ rows: [tiket('A-001')] })
+    buka()
+    await waitFor(() => expect(pilihan('DOK-1')).toBeTruthy())
+    expect(pilihan('DOK-1').disabled).toBe(false)
+    jadwal = {
+      UMUM: { ...dokterUmum, dokter: [{ ...dokterUmum.dokter[0], hadir: false }, dokterUmum.dokter[1]] },
+    }
+    await act(async () => socket.kirim('poli:status', { actionType: 'kehadiran', poli: { kode_poli: 'UMUM' } }))
+    await waitFor(() => expect(pilihan('DOK-1').disabled).toBe(true))
+  })
+
+  it('dokter terpilih yang menjadi tidak hadir dikosongkan dengan keterangan kuning', async () => {
+    dataServer({ rows: [tiket('A-001')] })
+    buka()
+    await waitFor(() => expect(pilihan('DOK-1')).toBeTruthy())
+    fireEvent.change(document.querySelector('#dokter-pemeriksa'), { target: { value: 'DOK-1' } })
+    expect(document.querySelector('#dokter-pemeriksa').value).toBe('DOK-1')
+    jadwal = {
+      UMUM: { ...dokterUmum, dokter: [{ ...dokterUmum.dokter[0], hadir: false }, dokterUmum.dokter[1]] },
+    }
+    await act(async () => socket.kirim('poli:status', { actionType: 'kehadiran', poli: { kode_poli: 'UMUM' } }))
+    const peringatan = await screen.findByTestId('peringatan-dokter')
+    expect(peringatan.textContent).toContain('dr. Rahmat Hidayat baru saja ditandai tidak hadir')
+    expect(peringatan.className).toContain('amber')
+    expect(document.querySelector('#dokter-pemeriksa').value).toBe('')
+    // Petugas memilih lagi → keterangan hilang.
+    fireEvent.change(document.querySelector('#dokter-pemeriksa'), { target: { value: '' } })
+    expect(screen.queryByTestId('peringatan-dokter')).toBeNull()
+  })
+
+  it('siaran poli lain tidak memuat ulang dokter poli tiket ini', async () => {
+    dataServer({ rows: [tiket('A-001')] })
+    buka()
+    await waitFor(() => expect(pilihan('DOK-1')).toBeTruthy())
+    const muatDokter = () => api.get.mock.calls.filter(([url]) => url.includes('dokter-hari-ini')).length
+    const sebelum = muatDokter()
+    await act(async () => socket.kirim('poli:status', { actionType: 'kehadiran', poli: { kode_poli: 'ANAK' } }))
+    expect(muatDokter()).toBe(sebelum)
+    await act(async () => socket.kirim('poli:status', { actionType: 'jadwal', poli: { kode_poli: 'UMUM' } }))
+    expect(muatDokter()).toBe(sebelum + 1)
+  })
+})
