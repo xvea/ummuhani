@@ -1,6 +1,7 @@
 'use client'
 
 import api from '@/lib/api'
+import { teksDokterKartu } from '@/lib/kiosk'
 import { createKioskSocket, gabungRuang } from '@/lib/socket'
 import { lanjutkanSuara, speakIndonesianTts } from '@/lib/tts'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -48,17 +49,14 @@ const HEALTH_SLIDES = [
   {
     title: 'Tetap Fokus & Jaga Kesehatan di Cuaca Panas',
     body: 'Konsumsi air putih minimal 2 liter per hari dan konsumsi buah-buahan segar bervitamin tinggi.',
-    duration: '03:45 / 05:20',
   },
   {
     title: 'Cuci Tangan Pakai Sabun Sebelum & Sesudah Beraktivitas',
     body: 'Langkah sederhana 20 detik dengan air mengalir efektif mencegah penularan infeksi di lingkungan rumah sakit.',
-    duration: '01:20 / 04:10',
   },
   {
     title: 'Gerakan Masyarakat Hidup Sehat (GERMAS)',
     body: 'Lakukan aktivitas fisik minimal 30 menit setiap hari dan periksa kesehatan secara berkala di poliklinik.',
-    duration: '02:15 / 03:50',
   },
 ]
 
@@ -73,6 +71,8 @@ function sortPolies(list) {
 
 export default function DisplayPage() {
   const [polies, setPolies] = useState([])
+  // Dokter yang hadir hari ini per poli (data Admin + kehadiran dari Jadwal Dokter), sama dengan kartu Kiosk.
+  const [dokterPoli, setDokterPoli] = useState({})
   const [activeCall, setActiveCall] = useState(null)
   const [isNewCallPulse, setIsNewCallPulse] = useState(false)
   const [socketConnected, setSocketConnected] = useState(false)
@@ -111,7 +111,11 @@ export default function DisplayPage() {
   // 'isiKosong' = bila nomor besar sedang kosong (nomornya baru dilewati/batal), isi dengan panggilan aktif terbaru.
   const fetchInitialDisplay = useCallback(async ({ panggilan = 'awal' } = {}) => {
     try {
-      const res = await api.get('/antrian/display')
+      const [res, kiosk] = await Promise.all([api.get('/antrian/display'), api.get('/kiosk').catch(() => null)])
+      if (kiosk) {
+        const daftar = Array.isArray(kiosk.data?.data?.polies) ? kiosk.data.data.polies : []
+        setDokterPoli(Object.fromEntries(daftar.map((p) => [p.kode_poli, teksDokterKartu(p)?.nama || null])))
+      }
       const rawPolies = res.data?.data?.polies || []
       const openPolies = sortPolies(rawPolies.filter((p) => p.aktifonline === 1 || p.aktifonline === true)).map(
         (p) => ({
@@ -274,8 +278,13 @@ export default function DisplayPage() {
       }
     }
 
-    const handlePoliChange = ({ actionType, poli }) => {
-      if (!poli?.kode_poli) return
+    const handlePoliChange = ({ actionType, poli } = {}) => {
+      // Siaran tanpa data poli lengkap (kehadiran/jadwal/dokter, buka-tutup semua, urutan Kiosk) tidak boleh dianggap
+      // "poli tutup": cukup muat ulang dari server (dokter hadir, status, dan urutan ikut diperbarui).
+      if (!poli?.kode_poli || poli.aktifonline === undefined) {
+        muatUlangNanti('tetap')
+        return
+      }
       const isOpen = poli.aktifonline === 1 || poli.aktifonline === true
 
       setPolies((prev) => {
@@ -323,9 +332,10 @@ export default function DisplayPage() {
 
   const activePoliObj = polies.find((p) => p.kode_poli === activeCall?.poli)
   const heroTicket = activeCall?.tiketreg || '---'
-  const heroPoliName = (activePoliObj?.poli || 'POLIKLINIK UTAMA').toUpperCase()
-  const heroDoctor = activePoliObj?.namadokter || null
-  const heroLokasi = (activePoliObj?.lokasi || 'LANTAI 1 • RUANG PENDAFTARAN').toUpperCase()
+  // Tanpa tulisan contoh (F38): nama poli, dokter, dan lokasi dari data Admin; kosong bila belum ada panggilan.
+  const heroPoliName = activePoliObj?.poli ? activePoliObj.poli.toUpperCase() : activeCall?.poliRef?.poli?.toUpperCase() || '–'
+  const heroDoctor = activeCall ? dokterPoli[activeCall.poli] || (activePoliObj ? 'Dokter jaga poliklinik' : null) : null
+  const heroLokasi = activePoliObj?.lokasi ? activePoliObj.lokasi.toUpperCase() : activeCall ? 'IKUTI ARAHAN PETUGAS LOKET' : '–'
   const heroLoketText = !activeCall
     ? 'MENUNGGU PANGGILAN BERIKUTNYA'
     : activeCall.loket
@@ -514,9 +524,14 @@ export default function DisplayPage() {
               <div className="flex items-center justify-between gap-4 text-[clamp(12px,1.6vh,18px)] font-semibold text-white/85">
                 <span>Edukasi Visual Aktif</span>
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/25">
-                  <div className="h-full w-2/3 rounded-full bg-white" />
+                  <div
+                    className="h-full rounded-full bg-white transition-[width] duration-500"
+                    style={{ width: `${((slideIndex + 1) / HEALTH_SLIDES.length) * 100}%` }}
+                  />
                 </div>
-                <span>{currentSlide.duration}</span>
+                <span>
+                  {slideIndex + 1} / {HEALTH_SLIDES.length}
+                </span>
               </div>
             </div>
           </div>
@@ -584,8 +599,10 @@ export default function DisplayPage() {
                         banyakPoli ? 'flex-col' : 'items-center justify-between gap-2'
                       }`}
                     >
-                      <span className="truncate">{poli.namadokter || `Dokter ${poli.poli}`}</span>
-                      <span className={banyakPoli ? 'truncate' : 'shrink-0'}>{poli.lokasi || 'Lantai 1'}</span>
+                      <span className="truncate" data-dokter-display={poli.kode_poli}>
+                        {dokterPoli[poli.kode_poli] || 'Dokter jaga poliklinik'}
+                      </span>
+                      {poli.lokasi && <span className={banyakPoli ? 'truncate' : 'shrink-0'}>{poli.lokasi}</span>}
                     </div>
                   </div>
                 )
