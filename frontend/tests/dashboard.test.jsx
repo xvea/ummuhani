@@ -504,6 +504,31 @@ describe('Tampilan Manajemen Antrian & Jadwal Dokter (Chat 6)', () => {
       if (String(url).startsWith('/antrian')) {
         return Promise.resolve({ data: { success: true, data: [antrian('A-001', 'waiting'), antrian('A-002', 'done')] } })
       }
+      if (url === '/dokter') {
+        return Promise.resolve({
+          data: {
+            success: true,
+            data: {
+              tanggal: '2026-12-02',
+              hari: 3,
+              poli: [{ kode_poli: 'UMUM', poli: 'Poli Umum', buka: true, kuota_hari_ini: 40, jumlah_tiket: 2, sisa_kuota: 38 }],
+              dokter: [
+                {
+                  kodedokter: 'DOK-001',
+                  namadokter: 'dr. Rahmat',
+                  spesialisasi: 'Dokter Umum',
+                  kode_poli: 'UMUM',
+                  poli: 'Poli Umum',
+                  aktif: true,
+                  hadir: true,
+                  praktik_hari_ini: true,
+                  jadwal: [{ id: 1, hari: 3, jam_mulai: '08:00', jam_selesai: '14:00', kuota: 40 }],
+                },
+              ],
+            },
+          },
+        })
+      }
       return Promise.resolve({ data: { success: true, data: [] } })
     })
   }

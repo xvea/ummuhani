@@ -1,6 +1,7 @@
 'use client'
 
-export default function BannerJadwalDokter({ activeDoctors, totalDoctors, activePolies, onAddClick }) {
+// Jadwal & kuota diatur Admin (Keputusan 10): petugas hanya melihat jadwal dan menandai kehadiran hari ini.
+export default function BannerJadwalDokter({ activeDoctors, totalDoctors, activePolies }) {
   return (
     <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0D631B] via-[#15803D] to-[#005A8A] p-6 text-white shadow-md">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -13,7 +14,7 @@ export default function BannerJadwalDokter({ activeDoctors, totalDoctors, active
             Jadwal Praktik Dokter & Ketersediaan Poli
           </h1>
           <p className="mt-1 text-sm font-medium text-emerald-50">
-            Pengaturan jadwal operasional poliklinik dan kehadiran dokter spesialis RS Umum Ummu Hani.
+            Jadwal praktik dan kehadiran dokter RS Umum Ummu Hani. Tandai dokter yang tidak hadir hari ini.
           </p>
         </div>
 
@@ -21,7 +22,7 @@ export default function BannerJadwalDokter({ activeDoctors, totalDoctors, active
           <div className="flex items-center gap-4 rounded-2xl bg-white/15 px-5 py-3 backdrop-blur-xs">
             <div>
               <span className="block text-xs font-bold tracking-wider text-emerald-100 uppercase">
-                DOKTER PRAKTIK
+                DOKTER HADIR HARI INI
               </span>
               <span className="text-xl font-black tabular-nums">
                 {activeDoctors} <span className="text-sm font-semibold text-emerald-100">/ {totalDoctors}</span>
@@ -34,13 +35,9 @@ export default function BannerJadwalDokter({ activeDoctors, totalDoctors, active
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onAddClick}
-            className="interaksi-rs rounded-2xl bg-white px-5 py-3 text-sm font-black text-[#0D631B] shadow-[0_3px_0_rgba(6,61,16,0.35)] hover:bg-emerald-50"
-          >
-            + Tambah Dokter / Jadwal
-          </button>
+          <span className="rounded-2xl border border-white/40 bg-white/10 px-4 py-3 text-sm font-extrabold text-white">
+            Jadwal & kuota diatur Admin
+          </span>
         </div>
       </div>
     </div>
