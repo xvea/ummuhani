@@ -136,3 +136,45 @@ export function simpanTiketKiosk(tiket) {
     // Abaikan bila sessionStorage tidak tersedia; halaman tiket akan kembali ke layar awal.
   }
 }
+
+// Kiosk ID per perangkat (F24). Satu server melayani banyak Kiosk, jadi ID tidak bisa ditulis di build.
+// Pintasan Chrome tiap Kiosk membuka /kiosk?kiosk=KSK-UMH-02; ID itu disimpan di perangkat (localStorage)
+// sehingga tetap tampil di semua halaman Kiosk walaupun alamat berikutnya tanpa ?kiosk=.
+export const KIOSK_ID_BAWAAN = 'KSK-UMH-01'
+export const KUNCI_KIOSK_ID = 'kiosk_id'
+export const EVENT_KIOSK_ID = 'kiosk-id-berubah'
+
+// Huruf besar, angka, dan tanda minus, maksimal 20 karakter; selain itu diabaikan.
+export function normalkanKioskId(nilai) {
+  const id = String(nilai ?? '').trim().toUpperCase()
+  return /^[A-Z0-9][A-Z0-9-]{0,19}$/.test(id) ? id : null
+}
+
+export function bacaKioskId() {
+  try {
+    return normalkanKioskId(window.localStorage.getItem(KUNCI_KIOSK_ID)) ?? KIOSK_ID_BAWAAN
+  } catch {
+    return KIOSK_ID_BAWAAN
+  }
+}
+
+export function simpanKioskIdDariAlamat(search) {
+  const id = normalkanKioskId(new URLSearchParams(search ?? '').get('kiosk'))
+  if (!id) return null
+  try {
+    window.localStorage.setItem(KUNCI_KIOSK_ID, id)
+    window.dispatchEvent(new Event(EVENT_KIOSK_ID))
+  } catch {
+    // Penyimpanan tidak tersedia: ID bawaan tetap tampil.
+  }
+  return id
+}
+
+export function langgananKioskId(onUbah) {
+  window.addEventListener('storage', onUbah)
+  window.addEventListener(EVENT_KIOSK_ID, onUbah)
+  return () => {
+    window.removeEventListener('storage', onUbah)
+    window.removeEventListener(EVENT_KIOSK_ID, onUbah)
+  }
+}

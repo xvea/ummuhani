@@ -6,6 +6,7 @@ import { createKioskSocket, gabungRuang } from '@/lib/socket'
 import { buatKunciKiosk, jamWib, statusPoli, alasanTidakTersedia, teksDokterKartu, simpanTiketKiosk } from '@/lib/kiosk'
 import ModalPoliTidakTersedia from '@/components/kiosk/ModalPoliTidakTersedia'
 import IkonPoli from '@/components/kiosk/IkonPoli'
+import KioskId from '@/components/kiosk/KioskId'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 function PilihPoliContent() {
@@ -479,7 +480,7 @@ function PilihPoliContent() {
             Sentuh Layar Untuk Memilih
           </span>
           <span className="h-4 w-px bg-[#BFCABA]" />
-          <span className="font-bold tracking-wide text-[#334155]">KIOSK ID: KSK-UMH-01</span>
+          <KioskId />
         </div>
       </footer>
 

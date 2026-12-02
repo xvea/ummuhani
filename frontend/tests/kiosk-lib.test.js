@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { alasanTidakTersedia, buatKunciKiosk, jadwalUtama, jenisIkonPoli, statusPoli, teksDokterKartu } from '@/lib/kiosk'
+import {
+  alasanTidakTersedia,
+  buatKunciKiosk,
+  jadwalUtama,
+  jenisIkonPoli,
+  normalkanKioskId,
+  statusPoli,
+  teksDokterKartu,
+} from '@/lib/kiosk'
 
 const pagi = { namadokter: 'dr. Pagi', hadir: true, jam_mulai: '08:00', jam_selesai: '12:00' }
 const sore = { namadokter: 'dr. Sore', hadir: true, jam_mulai: '14:00', jam_selesai: '17:00' }
@@ -85,5 +93,12 @@ describe('Ikon poli Kiosk', () => {
     expect(jenisIkonPoli('')).toBe('lainnya')
     expect(jenisIkonPoli(undefined)).toBe('lainnya')
     expect(jenisIkonPoli('POLI MATA')).toBe('mata')
+  })
+
+  it('Kiosk ID: huruf besar, angka, tanda minus, maksimal 20 karakter (F24)', () => {
+    expect(normalkanKioskId(' ksk-umh-02 ')).toBe('KSK-UMH-02')
+    expect(normalkanKioskId('<script>')).toBeNull()
+    expect(normalkanKioskId('')).toBeNull()
+    expect(normalkanKioskId('A'.repeat(21))).toBeNull()
   })
 })

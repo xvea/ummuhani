@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation'
 import api from '@/lib/api'
 import { createKioskSocket, gabungRuang } from '@/lib/socket'
+import { simpanKioskIdDariAlamat } from '@/lib/kiosk'
+import KioskId from '@/components/kiosk/KioskId'
 import { useEffect, useState } from 'react'
 
 export default function KioskWelcomePage() {
@@ -11,6 +13,11 @@ export default function KioskWelcomePage() {
     bpjs: 0,
     umum: 0,
   })
+
+  // Kiosk ID dari pintasan Chrome perangkat ini (/kiosk?kiosk=KSK-UMH-02), disimpan untuk halaman Kiosk lain (F24).
+  useEffect(() => {
+    simpanKioskIdDariAlamat(window.location.search)
+  }, [])
 
   useEffect(() => {
     let aktif = true
@@ -275,7 +282,7 @@ export default function KioskWelcomePage() {
             Sentuh Layar Untuk Memilih
           </span>
           <span className="h-4 w-px bg-[#BFCABA]" />
-          <span className="font-bold tracking-wide text-[#334155]">KIOSK ID: KSK-UMH-01</span>
+          <KioskId />
         </div>
       </footer>
     </div>

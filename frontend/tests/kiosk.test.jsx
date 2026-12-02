@@ -108,6 +108,39 @@ describe('Kiosk 1 - Pilih jenis pasien', () => {
   })
 })
 
+describe('Kiosk ID per perangkat (F24)', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.history.replaceState(null, '', '/kiosk')
+    api.get.mockResolvedValue({ data: { data: { polies: [] } } })
+  })
+
+  it('tanpa pengaturan memakai ID bawaan KSK-UMH-01', () => {
+    render(<KioskWelcomePage />)
+    expect(screen.getByTestId('kiosk-id').textContent).toBe('KIOSK ID: KSK-UMH-01')
+  })
+
+  it('ID dari alamat pintasan (/kiosk?kiosk=ksk-umh-02) tampil dan tetap dipakai di halaman pilih poli', async () => {
+    window.history.replaceState(null, '', '/kiosk?kiosk=ksk-umh-02')
+    const awal = render(<KioskWelcomePage />)
+    await waitFor(() => expect(screen.getByTestId('kiosk-id').textContent).toBe('KIOSK ID: KSK-UMH-02'))
+    awal.unmount()
+
+    // Halaman berikutnya dibuka tanpa ?kiosk= tetapi tetap menampilkan ID perangkat ini.
+    window.history.replaceState(null, '', '/kiosk/daftar?jenis=bpjs')
+    render(<KioskPilihPoliPage />)
+    await waitFor(() => expect(screen.getByTestId('kiosk-id').textContent).toBe('KIOSK ID: KSK-UMH-02'))
+  })
+
+  it('ID yang tidak wajar di alamat diabaikan', async () => {
+    window.localStorage.setItem('kiosk_id', 'KSK-UMH-03')
+    window.history.replaceState(null, '', '/kiosk?kiosk=%3Cscript%3E')
+    render(<KioskWelcomePage />)
+    await act(async () => {})
+    expect(screen.getByTestId('kiosk-id').textContent).toBe('KIOSK ID: KSK-UMH-03')
+  })
+})
+
 describe('Kiosk 2 - Pilih poliklinik', () => {
   // Data GET /api/kiosk sudah berurutan dari Backend: Buka dulu, lalu urutan Admin (Poli Umum = 1, Poli Anak = 2).
   const dokterUmum = { kodedokter: 'DOK-1', namadokter: 'dr. Rahmat', spesialisasi: 'Umum', hadir: true, jam_mulai: '00:00', jam_selesai: '23:59' }
