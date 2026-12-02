@@ -338,7 +338,7 @@ function PilihPoliContent() {
                     <div className="flex min-w-0 flex-1 flex-col justify-between px-5 py-4">
                       {/* Baris Atas: Icon Poli & Badge BUKA / TUTUP */}
                       <div className="flex items-center justify-between">
-                        <IkonPoli namaPoli={poli.poli} aktif={isOpen} className="h-12 w-12" />
+                        <IkonPoli namaPoli={poli.poli} ikon={poli.ikon} aktif={isOpen} className="h-12 w-12" />
 
                         {isOpen ? (
                           <span className="flex items-center gap-1.5 rounded-full bg-[#A3F69C]/40 px-3 py-1 text-sm font-extrabold tracking-wider text-[#0D631B] uppercase">

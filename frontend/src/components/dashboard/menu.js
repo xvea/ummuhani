@@ -1,4 +1,4 @@
-// Menu sidebar per role (CLAUDE.md "Halaman dan role", Figma Dashboard Panel Loket & Dashboard Admin).
+// Menu sidebar per role (daftar halaman per role, Figma Dashboard Panel Loket & Dashboard Admin).
 // `siap: false` = halaman belum dibuat; menu tampil tetapi belum bisa diklik.
 // Ubah menjadi `siap: true` ketika halamannya selesai dibuat.
 export const MENU = {
@@ -18,7 +18,7 @@ export const MENU = {
     item: [
       { href: '/dashboard/admin', label: 'Dashboard', keterangan: 'Ikhtisar & Statistik Antrian', ikon: 'dashboard', siap: true },
       { href: '/dashboard/admin/rekap', label: 'Rekap Antrian', keterangan: 'Laporan & Analisis Waktu', ikon: 'rekap', siap: false },
-      { href: '/dashboard/admin/poli', label: 'Manajemen Poli', keterangan: 'Pengaturan & Poliklinik', ikon: 'poli', siap: false },
+      { href: '/dashboard/admin/poli', label: 'Manajemen Poli', keterangan: 'Pengaturan & Poliklinik', ikon: 'poli', siap: true },
       { href: '/dashboard/admin/pegawai', label: 'Manajemen Pegawai', keterangan: 'Kelola Petugas & Akses', ikon: 'pegawai', siap: false },
     ],
   },

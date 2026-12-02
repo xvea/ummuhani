@@ -98,6 +98,28 @@ const POLA_IKON_POLI = [
   ['umum', /umum/],
 ]
 
+// Pilihan ikon poli untuk Admin (sama dengan daftar IKON_POLI di Backend).
+export const PILIHAN_IKON_POLI = [
+  ['umum', 'Umum (stetoskop)'],
+  ['dalam', 'Penyakit Dalam'],
+  ['anak', 'Anak'],
+  ['kandungan', 'Kandungan / Kebidanan'],
+  ['gigi', 'Gigi & Mulut'],
+  ['mata', 'Mata'],
+  ['tht', 'THT'],
+  ['jantung', 'Jantung'],
+  ['paru', 'Paru'],
+  ['saraf', 'Saraf'],
+  ['kulit', 'Kulit & Kelamin'],
+  ['tulang', 'Tulang / Ortopedi'],
+  ['bedah', 'Bedah'],
+  ['jiwa', 'Jiwa / Psikologi'],
+  ['urologi', 'Urologi / Ginjal'],
+  ['rehab', 'Rehabilitasi Medik'],
+  ['gizi', 'Gizi'],
+  ['lainnya', 'Lainnya (umum)'],
+]
+
 export function jenisIkonPoli(namaPoli = '') {
   const nama = String(namaPoli).toLowerCase()
   const cocok = POLA_IKON_POLI.find(([, pola]) => pola.test(nama))

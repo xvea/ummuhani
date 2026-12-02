@@ -525,6 +525,10 @@ html[data-tema='gelap'] .tema-dashboard .hover\:bg-\[\#00466b\]:hover {
 html[data-tema='gelap'] .tema-dashboard :is(.bg-\[\#A3F69C\], .bg-\[\#DCFCE7\]) {
   background-color: #173a27;
 }
+/* Kotak ikon poli (Admin) tetap memakai palet terang Kiosk agar garis ikon gelap tetap kontras di tema Gelap. */
+html[data-tema='gelap'] .tema-dashboard [data-ikon-poli].bg-\[\#DCFCE7\] {
+  background-color: #dcfce7;
+}
 html[data-tema='gelap'] .tema-dashboard .bg-\[\#A3F69C\]\/70 {
   background-color: rgba(23, 58, 39, 0.7);
 }

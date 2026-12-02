@@ -162,8 +162,9 @@ const WARNA = {
   lainnya: 'bg-[#E2E8F0] border-[#475569] text-[#1E293B]',
 }
 
-export default function IkonPoli({ namaPoli, aktif = true, className = '' }) {
-  const jenis = jenisIkonPoli(namaPoli)
+// `ikon` = pilihan Admin (Manajemen Poli); kosong = ditentukan dari nama poli.
+export default function IkonPoli({ namaPoli, ikon = null, aktif = true, className = '' }) {
+  const jenis = ikon && GAMBAR[ikon] ? ikon : jenisIkonPoli(namaPoli)
   return (
     <div
       data-ikon-poli={jenis}
