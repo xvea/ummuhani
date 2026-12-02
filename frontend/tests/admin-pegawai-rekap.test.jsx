@@ -5,7 +5,7 @@ import KerangkaDashboard from '@/components/dashboard/KerangkaDashboard'
 import ManajemenPegawaiPage from '@/app/dashboard/admin/pegawai/page'
 import RekapAntrianPage from '@/app/dashboard/admin/rekap/page'
 import { tanggalJakarta } from '@/lib/manajemen-antrian'
-import { durasiRingkas, kepatuhanTarget, periksaFilter, tulisanStatus } from '@/lib/rekap-admin'
+import { durasiRingkas, kepatuhanTarget, periksaFilter, periodeTeks, tulisanStatus } from '@/lib/rekap-admin'
 import { inisial, periksaAkun, bodyAkun, saringAkun, tulisanTerakhirLogin, AKUN_KOSONG } from '@/lib/manajemen-pegawai'
 
 // Chat 11: Manajemen Pegawai (FR-07, AD #10) dan Rekap Antrian (FR-08, AD #11).
@@ -202,6 +202,12 @@ describe('Rekap Antrian (FR-08)', () => {
 })
 
 describe('lib pegawai & rekap', () => {
+  it('periode rekap ditulis dengan nama bulan (mudah dibaca di laporan A4)', () => {
+    expect(periodeTeks({ tanggal_mulai: '2026-12-02', tanggal_selesai: '2026-12-02' })).toBe('2 Desember 2026')
+    expect(periodeTeks({ tanggal_mulai: '2026-11-29', tanggal_selesai: '2026-12-02' })).toBe('29 November 2026 s.d. 2 Desember 2026')
+    expect(periodeTeks(null)).toBe('')
+  })
+
   it('periksa & body akun', () => {
     expect(Object.keys(periksaAkun({ ...AKUN_KOSONG })).sort()).toEqual(['login', 'namalengkap', 'password'])
     expect(periksaAkun({ ...AKUN_KOSONG, login: 'x', namalengkap: 'X', password: '' }, { baru: false })).toEqual({})

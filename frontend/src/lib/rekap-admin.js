@@ -2,6 +2,7 @@
 // durasi layanan loket (task2 → task3), dilewati & batal, kepatuhan target layanan, ekspor Excel dan cetak A4.
 
 import { formatLoket } from '@/components/dashboard/menu'
+import { formatTanggalIndonesia } from '@/lib/bukti-pendaftaran'
 import { LABEL_STATUS, tanggalJakarta } from '@/lib/manajemen-antrian'
 import { targetPelayananDetik } from '@/lib/pelayanan'
 
@@ -81,9 +82,11 @@ export function cariRekap(rows, kata = '') {
   )
 }
 
+// Periode ditulis dengan nama bulan agar mudah dibaca di layar dan kertas: "2 Desember 2026 s.d. 5 Desember 2026".
 export function periodeTeks(filters) {
   if (!filters) return ''
-  return filters.tanggal_mulai === filters.tanggal_selesai ? filters.tanggal_mulai : `${filters.tanggal_mulai} s.d. ${filters.tanggal_selesai}`
+  const mulai = formatTanggalIndonesia(filters.tanggal_mulai)
+  return filters.tanggal_mulai === filters.tanggal_selesai ? mulai : `${mulai} s.d. ${formatTanggalIndonesia(filters.tanggal_selesai)}`
 }
 
 export const KOLOM_EKSPOR_REKAP = [
