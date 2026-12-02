@@ -12,4 +12,6 @@ router.post('/:tiketreg/panggil-ulang', authenticate, requirePetugas, AntrianCon
 router.post('/:tiketreg/panggil-langsung', authenticate, requirePetugas, AntrianController.panggilLangsung);
 router.post('/:tiketreg/lewati', authenticate, requirePetugas, AntrianController.lewatiAntrian);
 router.post('/:tiketreg/selesai', authenticate, requirePetugas, AntrianController.selesaiPelayanan);
+// Pendaftaran pasien untuk tiket yang sedang dilayani loket ini (tidak membuat tiket baru).
+router.put('/:tiketreg/pendaftaran', authenticate, requirePetugas, AntrianController.simpanPendaftaran);
 export default router;

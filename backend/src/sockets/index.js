@@ -78,6 +78,12 @@ export class SocketManager {
     this.io.to(RUANG_UMUM).except(petugas).emit('queue:update', { actionType, queue: dataAntrianPublik(queue) });
   }
 
+  // Perubahan yang hanya penting bagi petugas (contoh: data pasien tersimpan di tiket): tidak dikirim ke Display/Kiosk.
+  kabarkanPetugas({ queue, actionType } = {}) {
+    if (!queue) return;
+    this.io.to(ruangPetugas(queue.poli)).emit('queue:update', { actionType, queue });
+  }
+
   emitTTS({ queue, actionType }) {
     if (!queue) return;
     const payload = {

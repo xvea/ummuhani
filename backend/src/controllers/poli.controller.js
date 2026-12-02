@@ -1,4 +1,5 @@
 import * as service from '../services/poli.service.js';
+import { dokterPoliHariIni } from '../services/dokter.service.js';
 import { ok } from '../utils/http.js';
 
 export async function list(req, res) {
@@ -37,4 +38,9 @@ export async function remove(req, res) {
   const result = await service.deletePoli(kode_poli);
   req.app.get('socketManager').broadcastUpdate({ actionType: 'deleted', poli: { kode_poli } });
   return ok(res, result);
+}
+
+// Dokter yang praktik hari ini di poli ini, untuk pilihan dokter di halaman Pendaftaran.
+export async function dokterHariIni(req, res) {
+  return ok(res, await dokterPoliHariIni(req.params.kode_poli));
 }

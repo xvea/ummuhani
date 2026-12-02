@@ -32,7 +32,7 @@ function milikLoket(queue, user) {
   return Boolean(user?.login) && queue.petugas === user.login;
 }
 
-function assertMilikLoket(queue, user) {
+export function assertMilikLoket(queue, user) {
   if (milikLoket(queue, user)) return;
   const pemilik = Number.isInteger(queue.loket) ? formatNomorLoket(queue.loket) : 'loket lain';
   throw new AppError(403, `Antrian ${queue.tiketreg} sedang dilayani ${pemilik}`, { tiketreg: queue.tiketreg, loket: queue.loket ?? null });
@@ -42,7 +42,7 @@ function actionResult(queue, actionType) {
   return { queue, actionType };
 }
 
-async function fetchQueue(tiketreg, tanggalberobat) {
+export async function fetchQueue(tiketreg, tanggalberobat) {
   const queue = await prisma.pendaftaran.findUnique({
     where: { tiketreg_tanggalberobat: { tiketreg, tanggalberobat } }, include: queueInclude
   });

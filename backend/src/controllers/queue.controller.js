@@ -1,4 +1,5 @@
 import * as service from '../services/queue.service.js';
+import { simpanPendaftaran } from '../services/pendaftaran.service.js';
 import { ok } from '../utils/http.js';
 
 function broadcast(req, result) {
@@ -61,6 +62,14 @@ export async function finish(req, res) {
   return ok(res, result.queue);
 }
 
+// Simpan pendaftaran pasien ke tiket yang sedang dilayani loket ini. Hanya dikabarkan ke perangkat petugas
+// (nama pasien berubah di Panel Loket/Manajemen Antrian); Display dan Kiosk tidak perlu tahu.
+export async function simpan(req, res) {
+  const { queue, pasienBaru } = await simpanPendaftaran(req.params.tiketreg, req.body ?? {}, req.user);
+  req.app.get('socketManager').kabarkanPetugas({ queue, actionType: 'register' });
+  return ok(res, { ...queue, pasien_baru: pasienBaru });
+}
+
 export async function display(req, res) {
   return ok(res, await service.getDisplayState(req.query.poli));
 }
@@ -77,6 +86,7 @@ export class AntrianController {
   static skip(req, res) { return skip(req, res); }
   static lewatiAntrian(req, res) { return skip(req, res); }
   static callDirect(req, res) { return callDirect(req, res); }
+  static simpanPendaftaran(req, res) { return simpan(req, res); }
   static panggilLangsung(req, res) { return callDirect(req, res); }
   static finish(req, res) { return finish(req, res); }
   static selesaiPelayanan(req, res) { return finish(req, res); }
