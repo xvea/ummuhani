@@ -130,3 +130,89 @@ export async function ubahKehadiranDokter(kodedokter, hadir, { db = prisma, tang
   const terbaru = await db.dokter.findUnique({ where: { kodedokter: dokter.kodedokter }, include: includeDokter });
   return { dokter: ringkasDokter(terbaru, { tanggal, hari }), berubah };
 }
+
+// ---------- Admin: tambah dan ubah dokter (Keputusan 10) ----------
+
+function teksOpsional(nilai) {
+  if (nilai === undefined || nilai === null) return null;
+  return typeof nilai === 'string' ? nilai.trim() : nilai;
+}
+
+function validasiDokter(data, { sebagian = false } = {}) {
+  const kesalahan = {};
+  if (!sebagian || data.namadokter !== undefined) {
+    const nama = typeof data.namadokter === 'string' ? data.namadokter.trim() : '';
+    if (!nama) kesalahan.namadokter = 'Nama dokter wajib diisi';
+    else if (nama.length > 40) kesalahan.namadokter = 'Nama dokter maksimal 40 karakter';
+  }
+  if (data.spesialisasi !== undefined && data.spesialisasi !== null) {
+    if (typeof data.spesialisasi !== 'string') kesalahan.spesialisasi = 'Spesialisasi harus berupa teks';
+    else if (data.spesialisasi.trim().length > 30) kesalahan.spesialisasi = 'Spesialisasi maksimal 30 karakter';
+  }
+  if (!sebagian || data.kode_poli !== undefined) {
+    if (typeof data.kode_poli !== 'string' || !data.kode_poli.trim()) kesalahan.kode_poli = 'Poliklinik wajib dipilih';
+  }
+  if (data.aktif !== undefined && typeof data.aktif !== 'boolean') kesalahan.aktif = 'Status dokter harus aktif atau nonaktif';
+  const daftar = Object.entries(kesalahan);
+  if (daftar.length) throw new AppError(400, daftar[0][1], { fields: kesalahan, field: daftar[0][0] });
+}
+
+async function pastikanPoliAda(db, kodePoli) {
+  const poli = await db.poli.findUnique({ where: { kode_poli: kodePoli }, select: { kode_poli: true } });
+  if (!poli) throw new AppError(400, 'Poliklinik tidak ditemukan', { field: 'kode_poli' });
+}
+
+// Kode dokter otomatis DOK-001, DOK-002, … (nomor terbesar + 1).
+export async function kodeDokterBerikutnya(db = prisma) {
+  const semua = await db.dokter.findMany({ select: { kodedokter: true } });
+  const terbesar = semua.reduce((max, { kodedokter }) => {
+    const cocok = /^DOK-(\d+)$/.exec(kodedokter);
+    return cocok ? Math.max(max, Number(cocok[1])) : max;
+  }, 0);
+  return `DOK-${String(terbesar + 1).padStart(3, '0')}`;
+}
+
+export async function tambahDokter(data = {}, { db = prisma, tanggal = jakartaDateString() } = {}) {
+  validasiDokter(data);
+  const kodePoli = data.kode_poli.trim().toUpperCase();
+  await pastikanPoliAda(db, kodePoli);
+  // Dua Admin menambah bersamaan bisa mendapat kode yang sama: coba ulang dengan nomor berikutnya.
+  for (let percobaan = 0; percobaan < 5; percobaan += 1) {
+    const kode = await kodeDokterBerikutnya(db);
+    try {
+      const dokter = await db.dokter.create({
+        data: {
+          kodedokter: kode,
+          namadokter: data.namadokter.trim(),
+          spesialisasi: teksOpsional(data.spesialisasi) || null,
+          kode_poli: kodePoli,
+          aktif: data.aktif === false ? 0 : 1
+        },
+        include: includeDokter
+      });
+      return ringkasDokter(dokter, { tanggal, hari: hariDariTanggal(tanggal) });
+    } catch (error) {
+      if (error?.code !== 'P2002') throw error;
+    }
+  }
+  throw new AppError(409, 'Kode dokter bentrok, silakan ulangi');
+}
+
+export async function ubahDokter(kodedokter, data = {}, { db = prisma, tanggal = jakartaDateString() } = {}) {
+  validasiDokter(data, { sebagian: true });
+  const lama = typeof kodedokter === 'string' && kodedokter.length <= 50
+    ? await db.dokter.findUnique({ where: { kodedokter }, select: { kodedokter: true, kode_poli: true } })
+    : null;
+  if (!lama) throw new AppError(404, 'Dokter tidak ditemukan');
+  const ubah = {};
+  if (data.namadokter !== undefined) ubah.namadokter = data.namadokter.trim();
+  if (data.spesialisasi !== undefined) ubah.spesialisasi = teksOpsional(data.spesialisasi) || null;
+  if (data.kode_poli !== undefined) {
+    ubah.kode_poli = data.kode_poli.trim().toUpperCase();
+    await pastikanPoliAda(db, ubah.kode_poli);
+  }
+  if (data.aktif !== undefined) ubah.aktif = data.aktif ? 1 : 0;
+  if (!Object.keys(ubah).length) throw new AppError(400, 'Tidak ada data dokter yang diubah');
+  const dokter = await db.dokter.update({ where: { kodedokter }, data: ubah, include: includeDokter });
+  return { dokter: ringkasDokter(dokter, { tanggal, hari: hariDariTanggal(tanggal) }), poliLama: lama.kode_poli };
+}

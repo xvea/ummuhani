@@ -23,7 +23,7 @@ export async function getKioskState() {
   const date = todayDate();
   const [polies, jadwal, perPoli, perJenis] = await Promise.all([
     prisma.poli.findMany({
-      select: { kode_poli: true, poli: true, deskripsi: true, lokasi: true, huruf_antrian: true, aktifonline: true, urutan: true, kuota: true }
+      select: { kode_poli: true, poli: true, deskripsi: true, lokasi: true, huruf_antrian: true, aktifonline: true, urutan: true, kuota: true, ikon: true }
     }),
     jadwalHariIni(prisma),
     prisma.pendaftaran.groupBy({ by: ['poli', 'status_pendaftaran'], where: { tanggalberobat: date }, _count: { _all: true } }),

@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { AntrianController } from '../controllers/antrian.controller.js';
-import { authenticate, requirePetugas } from '../middlewares/auth.js';
+import { authenticate, authorize, requirePetugas } from '../middlewares/auth.js';
 import { requiredBody } from '../middlewares/validate.js';
 
 const router = Router();
 router.get('/display', AntrianController.display);
 router.post('/', requiredBody(['poli']), AntrianController.ambilAntrian);
-router.get('/', authenticate, requirePetugas, AntrianController.list);
+// Daftar antrian: petugas loket dan Admin (monitoring Dashboard Admin, B9). Aksi panggil/simpan hanya petugas.
+router.get('/', authenticate, authorize('petugas', 'admin'), AntrianController.list);
 router.post('/panggil', authenticate, requirePetugas, AntrianController.panggilAntrian);
 router.post('/:tiketreg/panggil-ulang', authenticate, requirePetugas, AntrianController.panggilUlang);
 router.post('/:tiketreg/panggil-langsung', authenticate, requirePetugas, AntrianController.panggilLangsung);

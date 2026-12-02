@@ -48,6 +48,12 @@ export function sortPoliForKiosk(polies) {
 }
 
 // Poli baru otomatis mendapat urutan terakhir.
+// Pilihan ikon kartu poli di Kiosk (sama dengan IkonPoli di Frontend). Kosong = ditentukan dari nama poli.
+export const IKON_POLI = Object.freeze([
+  'umum', 'dalam', 'anak', 'kandungan', 'gigi', 'mata', 'tht', 'jantung', 'paru', 'saraf',
+  'kulit', 'tulang', 'bedah', 'jiwa', 'urologi', 'rehab', 'gizi', 'lainnya'
+]);
+
 export function nextUrutan(maxUrutan) {
   return (Number.isInteger(maxUrutan) ? maxUrutan : 0) + 1;
 }

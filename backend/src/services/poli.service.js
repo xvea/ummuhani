@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
 import { todayDate } from '../utils/date.js';
-import { comparePoliForKiosk, normalizeHurufAntrian, nextUrutan } from '../utils/aturan-antrian.js';
+import { comparePoliForKiosk, normalizeHurufAntrian, nextUrutan, IKON_POLI } from '../utils/aturan-antrian.js';
 
 // Kiosk: poli Buka dulu, lalu urutan dari Admin, lalu nama (Keputusan 12).
 export async function listPoli({ onlyOpen = false } = {}) {
@@ -55,6 +55,9 @@ function validatePoli(data, { partial = false } = {}) {
   if (data.kuota !== undefined && !isPositiveIntOrNull(data.kuota)) errors.kuota = 'harus bilangan bulat lebih dari 0 atau kosong';
   if (data.urutan !== undefined && !(Number.isInteger(data.urutan) && data.urutan > 0)) errors.urutan = 'harus bilangan bulat lebih dari 0';
   if (data.aktifonline !== undefined && ![0, 1, true, false].includes(data.aktifonline)) errors.aktifonline = 'harus bernilai 0 atau 1';
+  if (data.ikon !== undefined && data.ikon !== null && data.ikon !== '' && !IKON_POLI.includes(data.ikon)) {
+    errors.ikon = 'pilihan ikon tidak dikenal';
+  }
   if (Object.keys(errors).length) throw new AppError(400, 'Data poli tidak valid', { fields: errors });
 }
 
@@ -102,6 +105,7 @@ export async function createPoli(data) {
       lokasi: data.lokasi?.trim() || null,
       kuota: data.kuota ?? null,
       urutan,
+      ikon: data.ikon || null,
       // Poli baru berstatus Tutup sampai dibuka Admin (Keputusan 6, SDD Bab 8).
       aktifonline: data.aktifonline === true || data.aktifonline === 1 ? 1 : 0
     }
@@ -116,6 +120,7 @@ export async function updatePoli(kode, data) {
   if (data.lokasi !== undefined) update.lokasi = data.lokasi?.trim() || null;
   if (data.kuota !== undefined) update.kuota = data.kuota;
   if (data.urutan !== undefined) update.urutan = data.urutan;
+  if (data.ikon !== undefined) update.ikon = data.ikon || null;
   if (data.huruf_antrian !== undefined) {
     update.huruf_antrian = normalizeHurufAntrian(data.huruf_antrian);
     await assertHurufAvailable(update.huruf_antrian, kode);
@@ -130,9 +135,40 @@ export async function setPoliStatus(kode, value) {
   return prisma.poli.update({ where: { kode_poli: kode }, data: { aktifonline: value === true || value === 1 ? 1 : 0 } });
 }
 
+// Buka/tutup semua poli sekaligus (aksi cepat Admin). Mengembalikan jumlah poli yang berubah.
+export async function setSemuaStatus(value) {
+  if (![0, 1, true, false].includes(value)) throw new AppError(400, 'aktifonline harus bernilai 1 (buka) atau 0 (tutup)');
+  const aktifonline = value === true || value === 1 ? 1 : 0;
+  const hasil = await prisma.poli.updateMany({ where: { aktifonline: { not: aktifonline } }, data: { aktifonline } });
+  return { aktifonline, jumlah: hasil.count };
+}
+
+// Urutan tampil Kiosk dari daftar kode poli (paling atas = 1). Semua poli harus disebut tepat sekali.
+export async function aturUrutan(kodeList) {
+  if (!Array.isArray(kodeList) || !kodeList.length || kodeList.some((k) => typeof k !== 'string' || !k.trim())) {
+    throw new AppError(400, 'Urutan harus berupa daftar kode poli', { field: 'urutan' });
+  }
+  const kode = kodeList.map((k) => k.trim().toUpperCase());
+  if (new Set(kode).size !== kode.length) throw new AppError(400, 'Kode poli dalam urutan tidak boleh ganda', { field: 'urutan' });
+  return prisma.$transaction(async (tx) => {
+    const semua = await tx.poli.findMany({ select: { kode_poli: true } });
+    const ada = new Set(semua.map((p) => p.kode_poli));
+    if (kode.length !== ada.size || kode.some((k) => !ada.has(k))) {
+      throw new AppError(409, 'Daftar poli sudah berubah; muat ulang halaman lalu atur urutan lagi', { field: 'urutan' });
+    }
+    for (const [i, k] of kode.entries()) await tx.poli.update({ where: { kode_poli: k }, data: { urutan: i + 1 } });
+    return tx.poli.findMany({ orderBy: [{ urutan: 'asc' }, { poli: 'asc' }] });
+  });
+}
+
+// Poli yang pernah dipakai (histori antrian) atau masih punya dokter tidak bisa dihapus; tutup saja poli itu.
 export async function deletePoli(kode) {
+  const poli = await prisma.poli.findUnique({ where: { kode_poli: kode }, select: { kode_poli: true } });
+  if (!poli) throw new AppError(404, 'Poli tidak ditemukan');
   const related = await prisma.pendaftaran.count({ where: { poli: kode } });
-  if (related > 0) throw new AppError(409, 'Poli masih memiliki histori pendaftaran dan tidak dapat dihapus');
+  if (related > 0) throw new AppError(409, 'Poli masih memiliki histori pendaftaran dan tidak dapat dihapus; tutup poli ini bila tidak dipakai lagi');
+  const dokter = await prisma.dokter.count({ where: { kode_poli: kode } });
+  if (dokter > 0) throw new AppError(409, `Poli masih memiliki ${dokter} dokter; pindahkan dokter ke poli lain terlebih dahulu`);
   await prisma.poli.delete({ where: { kode_poli: kode } });
   return { message: 'Poli berhasil dihapus' };
 }

@@ -1,4 +1,4 @@
-import { daftarJadwalDokter, ubahKehadiranDokter } from '../services/dokter.service.js';
+import { daftarJadwalDokter, ubahKehadiranDokter, tambahDokter, ubahDokter } from '../services/dokter.service.js';
 import { tambahJadwal, ubahJadwal, hapusJadwal } from '../services/jadwal-dokter.service.js';
 import { ok } from '../utils/http.js';
 
@@ -34,4 +34,18 @@ export async function hapus(req, res) {
   const jadwal = await hapusJadwal(req.params.id);
   kabarkan(req, 'jadwal', jadwal.kode_poli);
   return ok(res, jadwal);
+}
+
+// Admin: tambah dan ubah dokter (termasuk aktif/nonaktif). Poli lama dan baru sama-sama diberi tahu.
+export async function tambahDokterAdmin(req, res) {
+  const dokter = await tambahDokter(req.body);
+  kabarkan(req, 'dokter', dokter.kode_poli, { kodedokter: dokter.kodedokter, hadir: dokter.hadir });
+  return ok(res, dokter, 201);
+}
+
+export async function ubahDokterAdmin(req, res) {
+  const { dokter, poliLama } = await ubahDokter(req.params.kodedokter, req.body);
+  kabarkan(req, 'dokter', dokter.kode_poli, { kodedokter: dokter.kodedokter, hadir: dokter.hadir });
+  if (poliLama && poliLama !== dokter.kode_poli) kabarkan(req, 'dokter', poliLama, { kodedokter: dokter.kodedokter, hadir: false });
+  return ok(res, dokter);
 }

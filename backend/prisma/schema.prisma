@@ -38,6 +38,8 @@ model Poli {
   kuota         Int?
   // Urutan tampil di Kiosk, diatur Admin (angka kecil tampil lebih dulu).
   urutan        Int     @default(0)
+  // Ikon kartu poli di Kiosk, dipilih Admin; kosong = ditentukan otomatis dari nama poli.
+  ikon          String? @db.VarChar(20)
 
   pendaftaran Pendaftaran[]
   dokter      Dokter[]
