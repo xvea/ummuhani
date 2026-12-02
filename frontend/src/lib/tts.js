@@ -45,29 +45,40 @@ export function normalizeIndonesianTtsText(text) {
     .replace(/\bloket (\d{1,2})\b/gi, (_, nomor) => `Loket ${angkaKeKata(nomor)}`)
 }
 
-export function selectBestIndonesianVoice(voices = []) {
+// Suara bawaan komputer (localService) didahulukan karena jaringan RS tidak punya internet publik;
+// suara online (contoh "Google Bahasa Indonesia") gagal diputar tanpa internet.
+// `hindari` berisi nama suara yang sudah terbukti gagal di perangkat ini.
+export function selectBestIndonesianVoice(voices = [], { hindari = [] } = {}) {
   if (!Array.isArray(voices) || voices.length === 0) return null
 
-  const idVoices = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('id'))
+  const idVoices = voices.filter(
+    (v) => String(v.lang || '').toLowerCase().startsWith('id') && !hindari.includes(v.name)
+  )
   if (idVoices.length === 0) return null
 
-  // Prioritas 1: Natural/Online Indonesian female voice
-  const priority1 = idVoices.find((v) => {
+  const lokal = idVoices.filter((v) => v.localService !== false)
+  const kandidat = lokal.length > 0 ? lokal : idVoices
+
+  // Prioritas 1: suara perempuan Bahasa Indonesia yang natural
+  const priority1 = kandidat.find((v) => {
     const name = String(v.name || '').toLowerCase()
     return NATURAL_FEMALE_KEYWORDS.some((kw) => name.includes(kw))
   })
   if (priority1) return priority1
 
-  // Prioritas 2: Indonesian voice dengan kata kunci suara perempuan
-  const priority2 = idVoices.find((v) => {
+  // Prioritas 2: suara Bahasa Indonesia dengan kata kunci suara perempuan
+  const priority2 = kandidat.find((v) => {
     const name = String(v.name || '').toLowerCase()
     return FEMALE_ID_KEYWORDS.some((kw) => name.includes(kw))
   })
   if (priority2) return priority2
 
-  // Prioritas 3: Suara id-ID mana pun yang tersedia (jangan fallback ke en-US)
-  return idVoices[0]
+  // Prioritas 3: suara id-ID mana pun yang tersedia (jangan fallback ke en-US)
+  return kandidat[0]
 }
+
+// Jenis error yang berarti suara terpilih tidak bisa dipakai (umumnya suara online tanpa internet).
+const ERROR_SUARA_TIDAK_TERSEDIA = ['network', 'synthesis-failed', 'synthesis-unavailable', 'voice-unavailable']
 
 // Catat error audio ke Backend (POST /api/logs/audio-error) agar petugas IT tahu bila TV tidak bersuara.
 export async function logAudioError(message, code = 'AUDIO_TTS_ERROR', extra = {}) {
@@ -95,6 +106,7 @@ const BATAS_SATU_KALIMAT_MS = 20000
  */
 export function buatAntreanSuara({ onBlocked, page = '/display', batasMs = BATAS_SATU_KALIMAT_MS } = {}) {
   const antrean = []
+  const suaraGagal = []
   let diputar = null
   let timer = null
 
@@ -128,7 +140,7 @@ export function buatAntreanSuara({ onBlocked, page = '/display', batasMs = BATAS
       utterance.lang = 'id-ID'
       utterance.rate = 0.9
       utterance.pitch = 1.05
-      const voice = selectBestIndonesianVoice(s.getVoices?.() ?? [])
+      const voice = selectBestIndonesianVoice(s.getVoices?.() ?? [], { hindari: suaraGagal })
       if (voice) utterance.voice = voice
 
       utterance.onend = () => akhiri()
@@ -140,6 +152,15 @@ export function buatAntreanSuara({ onBlocked, page = '/display', batasMs = BATAS
           akhiri(false)
           ;(item.onBlocked ?? onBlocked)?.()
           logAudioError('Suara diblokir browser sebelum audio diaktifkan', 'TTS_BLOCKED', info(item))
+          return
+        }
+        // Suara terpilih tidak tersedia (contoh: suara online tanpa internet): jangan dipakai lagi di perangkat ini,
+        // lalu ulangi panggilan yang sama sekali dengan suara lain agar pasien tetap mendengar panggilannya.
+        if (ERROR_SUARA_TIDAK_TERSEDIA.includes(jenis) && utterance.voice && !item.diulang) {
+          if (!suaraGagal.includes(utterance.voice.name)) suaraGagal.push(utterance.voice.name)
+          logAudioError(`Suara ${utterance.voice.name} gagal (${jenis}), diulang dengan suara lain`, 'TTS_VOICE_FALLBACK', info(item))
+          antrean.unshift({ ...item, diulang: true })
+          akhiri()
           return
         }
         // "interrupted"/"canceled" terjadi saat antrean sengaja dihentikan (halaman ditutup), bukan kerusakan.

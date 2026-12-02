@@ -100,7 +100,7 @@ describe('antrean suara Display', () => {
     antrean.tambah(panggilan('A-001', 1))
     antrean.tambah(panggilan('B-001', 2))
 
-    ucapan[0].onerror({ error: 'synthesis-failed' })
+    ucapan[0].onerror({ error: 'audio-busy' })
     expect(api.post).toHaveBeenCalledWith(
       '/logs/audio-error',
       expect.objectContaining({ code: 'TTS_PLAYBACK_ERROR', tiketreg: 'A-001', page: '/display' })
@@ -155,6 +155,42 @@ describe('antrean suara Display', () => {
 
     expect(onBlocked).toHaveBeenCalled()
     expect(api.post).toHaveBeenCalledWith('/logs/audio-error', expect.objectContaining({ code: 'TTS_UNSUPPORTED' }))
+  })
+})
+
+describe('suara di jaringan RS tanpa internet', () => {
+  const suaraOnline = { name: 'Google Bahasa Indonesia', lang: 'id-ID', localService: false }
+  const suaraLokal = { name: 'Microsoft Andika - Indonesian (Indonesia)', lang: 'id-ID', localService: true }
+
+  it('suara bawaan komputer didahulukan daripada suara online', () => {
+    window.speechSynthesis.getVoices = () => [suaraOnline, suaraLokal]
+    buatAntreanSuara().tambah(panggilan('A-001', 1))
+    expect(ucapan[0].voice.name).toBe(suaraLokal.name)
+  })
+
+  it('suara online yang gagal (tanpa internet) diulang sekali dengan suara lain dan tidak dipakai lagi', () => {
+    window.speechSynthesis.getVoices = () => [suaraOnline]
+    const antrean = buatAntreanSuara()
+    antrean.tambah(panggilan('A-001', 1))
+    antrean.tambah(panggilan('B-001', 2))
+    expect(ucapan[0].voice.name).toBe(suaraOnline.name)
+
+    ucapan[0].onerror({ error: 'network' })
+    // Panggilan yang sama diulang lebih dulu, tanpa suara online (browser memakai suara id-ID bawaannya).
+    expect(ucapan).toHaveLength(2)
+    expect(ucapan[1].text).toContain('A, kosong, kosong, satu')
+    expect(ucapan[1].voice).toBeUndefined()
+    expect(ucapan[1].lang).toBe('id-ID')
+    expect(api.post).toHaveBeenCalledWith(
+      '/logs/audio-error',
+      expect.objectContaining({ code: 'TTS_VOICE_FALLBACK', tiketreg: 'A-001' })
+    )
+
+    // Pengulangan juga gagal: tidak diulang lagi, antrean lanjut ke panggilan berikutnya tanpa suara online.
+    ucapan[1].onerror({ error: 'synthesis-failed' })
+    expect(ucapan).toHaveLength(3)
+    expect(ucapan[2].text).toContain('B, kosong, kosong, satu')
+    expect(ucapan[2].voice).toBeUndefined()
   })
 })
 
