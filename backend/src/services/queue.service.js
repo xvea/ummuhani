@@ -433,9 +433,3 @@ export async function getDisplayState(poliCode) {
     })
   };
 }
-
-export async function getPatient(norm) {
-  const patient = await prisma.pasien.findUnique({ where: { norm }, select: { norm: true, nama: true } });
-  if (!patient) throw new AppError(404, 'Pasien tidak ditemukan');
-  return patient;
-}
