@@ -4,7 +4,7 @@ import request from 'supertest';
 import { skipDb, resetDatabase, buatPoli, prisma } from '../helpers/database.js';
 import { createApp } from '../../src/app.js';
 import { getKioskState } from '../../src/services/kiosk.service.js';
-import { createQueue, callNext, resetPermintaanKiosk } from '../../src/services/queue.service.js';
+import { createQueue, callNext, resetPermintaanKiosk } from '../../src/services/antrian.service.js';
 import { jakartaWeekday, todayDate } from '../../src/utils/date.js';
 
 // Skenario FR-02 dan Activity Diagram #1 (Mengambil Nomor Antrian) dengan database tes.

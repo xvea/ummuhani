@@ -1,6 +1,6 @@
 'use client'
 
-export default function DisplaySyncFooterCard() {
+export default function InfoSinkronDisplay() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 kotak-timbul timbul-biru rounded-2xl px-5 py-4">
       <div>

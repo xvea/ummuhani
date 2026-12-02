@@ -2,7 +2,7 @@ import { Server } from 'socket.io';
 import { env } from '../config/env.js';
 import { cookieToken } from '../middlewares/auth.js';
 import { validasiToken } from '../services/auth.service.js';
-import { dataAntrianPublik } from '../utils/queue-rules.js';
+import { dataAntrianPublik } from '../utils/aturan-antrian.js';
 
 export { dataAntrianPublik };
 

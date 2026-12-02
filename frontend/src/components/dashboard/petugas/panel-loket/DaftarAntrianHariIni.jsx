@@ -38,7 +38,7 @@ const STATUS_STYLE = {
   },
 }
 
-export default function TodayQueueGridCard({
+export default function DaftarAntrianHariIni({
   queues,
   statusFilter,
   onStatusFilterChange,

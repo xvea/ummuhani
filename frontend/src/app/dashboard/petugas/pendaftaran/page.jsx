@@ -1,13 +1,13 @@
 'use client'
 
-import { useSesi } from '@/components/dashboard/DashboardShell'
+import { useSesi } from '@/components/dashboard/KerangkaDashboard'
 import { formatLoket } from '@/components/dashboard/menu'
-import BuktiPendaftaranCetak from '@/components/dashboard/petugas/pendaftaranpasien/BuktiPendaftaranCetak'
-import ActiveTicketHeaderBar from '@/components/dashboard/petugas/pendaftaranpasien/ActiveTicketHeaderBar'
-import ClinicDoctorFormCard from '@/components/dashboard/petugas/pendaftaranpasien/ClinicDoctorFormCard'
-import PatientIdentityFormCard from '@/components/dashboard/petugas/pendaftaranpasien/PatientIdentityFormCard'
-import PatientLookupSection from '@/components/dashboard/petugas/pendaftaranpasien/PatientLookupSection'
-import RegistrationActionFooter from '@/components/dashboard/petugas/pendaftaranpasien/RegistrationActionFooter'
+import BuktiPendaftaranCetak from '@/components/dashboard/petugas/pendaftaran-pasien/BuktiPendaftaranCetak'
+import InfoTiketDilayani from '@/components/dashboard/petugas/pendaftaran-pasien/InfoTiketDilayani'
+import FormPoliDokter from '@/components/dashboard/petugas/pendaftaran-pasien/FormPoliDokter'
+import FormIdentitasPasien from '@/components/dashboard/petugas/pendaftaran-pasien/FormIdentitasPasien'
+import CariPasien from '@/components/dashboard/petugas/pendaftaran-pasien/CariPasien'
+import TombolSimpanPendaftaran from '@/components/dashboard/petugas/pendaftaran-pasien/TombolSimpanPendaftaran'
 import api, { sesiBerakhir } from '@/lib/api'
 import { susunBuktiPendaftaran } from '@/lib/bukti-pendaftaran'
 import { useCetakLembar } from '@/lib/useCetakLembar'
@@ -186,9 +186,9 @@ export default function PendaftaranPasienPage() {
 
   return (
     <section className="space-y-5">
-      <ActiveTicketHeaderBar activeTicket={activeTicket} loketLabel={loketLabel} />
+      <InfoTiketDilayani activeTicket={activeTicket} loketLabel={loketLabel} />
 
-      <PatientLookupSection
+      <CariPasien
         mode={mode}
         onModeChange={(nextMode) => {
           setMode(nextMode)
@@ -220,11 +220,11 @@ export default function PendaftaranPasienPage() {
       )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <PatientIdentityFormCard form={form} todayIso={todayIso} onChange={handleFieldChange} mode={mode} />
-        <ClinicDoctorFormCard form={form} polies={polies} onChange={handleFieldChange} />
+        <FormIdentitasPasien form={form} todayIso={todayIso} onChange={handleFieldChange} mode={mode} />
+        <FormPoliDokter form={form} polies={polies} onChange={handleFieldChange} />
       </div>
 
-      <RegistrationActionFooter
+      <TombolSimpanPendaftaran
         activeTicket={activeTicket}
         loketLabel={loketLabel}
         petugasName={user?.namalengkap}

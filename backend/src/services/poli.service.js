@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
 import { todayDate } from '../utils/date.js';
-import { comparePoliForKiosk, normalizeHurufAntrian, nextUrutan } from '../utils/queue-rules.js';
+import { comparePoliForKiosk, normalizeHurufAntrian, nextUrutan } from '../utils/aturan-antrian.js';
 
 // Kiosk: poli Buka dulu, lalu urutan dari Admin, lalu nama (Keputusan 12).
 export async function listPoli({ onlyOpen = false } = {}) {

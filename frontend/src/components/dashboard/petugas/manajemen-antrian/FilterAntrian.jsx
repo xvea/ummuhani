@@ -1,6 +1,6 @@
 'use client'
 
-export default function QueueFilterToolbar({
+export default function FilterAntrian({
   searchQuery,
   onSearchChange,
   poliFilter,

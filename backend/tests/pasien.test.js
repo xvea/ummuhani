@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validasiDataPasien, kolomUnikBentrok, bentukPasien } from '../src/services/patient.service.js';
+import { validasiDataPasien, kolomUnikBentrok, bentukPasien } from '../src/services/pasien.service.js';
 
 // Isian identitas pasien di halaman Pendaftaran (Keputusan 20): diperiksa Backend, bukan hanya di layar.
 const DATA_BENAR = {

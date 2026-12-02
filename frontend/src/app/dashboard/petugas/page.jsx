@@ -1,13 +1,13 @@
 'use client'
 
 import PesanSementara from '@/components/PesanSementara'
-import { useSesi } from '@/components/dashboard/DashboardShell'
+import { useSesi } from '@/components/dashboard/KerangkaDashboard'
 import { formatLoket } from '@/components/dashboard/menu'
-import ActiveTicketControlCard from '@/components/dashboard/petugas/panelloket/ActiveTicketControlCard'
-import AudioCallBanner from '@/components/dashboard/petugas/panelloket/AudioCallBanner'
-import LoketStatsCards from '@/components/dashboard/petugas/panelloket/LoketStatsCards'
-import RekapAntrianCetak from '@/components/dashboard/petugas/panelloket/RekapAntrianCetak'
-import TodayQueueGridCard from '@/components/dashboard/petugas/panelloket/TodayQueueGridCard'
+import KendaliTiketAktif from '@/components/dashboard/petugas/panel-loket/KendaliTiketAktif'
+import InfoPanggilanSuara from '@/components/dashboard/petugas/panel-loket/InfoPanggilanSuara'
+import StatistikLoket from '@/components/dashboard/petugas/panel-loket/StatistikLoket'
+import RekapAntrianCetak from '@/components/dashboard/petugas/panel-loket/RekapAntrianCetak'
+import DaftarAntrianHariIni from '@/components/dashboard/petugas/panel-loket/DaftarAntrianHariIni'
 import api, { sesiBerakhir } from '@/lib/api'
 import { gabungAntrian, milikLoketIni, pesanAksi } from '@/lib/antrian-loket'
 import { hitungRataPelayanan, targetPelayananDetik } from '@/lib/pelayanan'
@@ -219,7 +219,7 @@ export default function PanelLoketPage() {
         </PesanSementara>
       )}
 
-      <AudioCallBanner
+      <InfoPanggilanSuara
         activeTicket={activeTicket}
         loketLabel={loketLabel}
         waitingCount={waitingQueues.length}
@@ -240,11 +240,11 @@ export default function PanelLoketPage() {
         </div>
       )}
 
-      <LoketStatsCards stats={stats} />
+      <StatistikLoket stats={stats} />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="space-y-4 xl:col-span-5">
-          <ActiveTicketControlCard
+          <KendaliTiketAktif
             activeTicket={activeTicket}
             loketLabel={loketLabel}
             waitingCount={waitingQueues.length}
@@ -257,7 +257,7 @@ export default function PanelLoketPage() {
         </div>
 
         <div className="xl:col-span-7">
-          <TodayQueueGridCard
+          <DaftarAntrianHariIni
             queues={queues}
             statusFilter={statusFilter}
             onStatusFilterChange={setStatusFilter}

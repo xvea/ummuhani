@@ -1,6 +1,6 @@
 'use client'
 
-import { useSesi } from '@/components/dashboard/DashboardShell'
+import { useSesi } from '@/components/dashboard/KerangkaDashboard'
 
 // Isi Dashboard Analitik & Monitoring Antrian dibuat pada tahap Dashboard Admin (FR-06).
 export default function AdminDashboardPage() {

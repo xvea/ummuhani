@@ -1,6 +1,6 @@
 'use client'
 
-export default function PatientLookupSection({
+export default function CariPasien({
   mode,
   onModeChange,
   normQuery,

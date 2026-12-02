@@ -2,7 +2,7 @@
 
 const DAYS = ['Semua Hari', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
 
-export default function DoctorScheduleFilterBar({
+export default function FilterJadwalDokter({
   selectedDay,
   todayName,
   onDayChange,

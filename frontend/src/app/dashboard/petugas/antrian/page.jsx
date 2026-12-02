@@ -1,12 +1,12 @@
 'use client'
 
-import { useSesi } from '@/components/dashboard/DashboardShell'
+import { useSesi } from '@/components/dashboard/KerangkaDashboard'
 import { formatLoket } from '@/components/dashboard/menu'
-import DisplayAudioFooterBar from '@/components/dashboard/petugas/manajemenantrian/DisplayAudioFooterBar'
-import QueueDataTable from '@/components/dashboard/petugas/manajemenantrian/QueueDataTable'
-import QueueFilterToolbar from '@/components/dashboard/petugas/manajemenantrian/QueueFilterToolbar'
-import QueueManagementHeader from '@/components/dashboard/petugas/manajemenantrian/QueueManagementHeader'
-import QueueStatsCards from '@/components/dashboard/petugas/manajemenantrian/QueueStatsCards'
+import InfoSuaraDisplay from '@/components/dashboard/petugas/manajemen-antrian/InfoSuaraDisplay'
+import TabelAntrian from '@/components/dashboard/petugas/manajemen-antrian/TabelAntrian'
+import FilterAntrian from '@/components/dashboard/petugas/manajemen-antrian/FilterAntrian'
+import JudulManajemenAntrian from '@/components/dashboard/petugas/manajemen-antrian/JudulManajemenAntrian'
+import StatistikAntrian from '@/components/dashboard/petugas/manajemen-antrian/StatistikAntrian'
 import api, { sesiBerakhir } from '@/lib/api'
 import { createKioskSocket } from '@/lib/socket'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -164,7 +164,7 @@ export default function ManajemenAntrianPage() {
 
   return (
     <section className="space-y-5">
-      <QueueManagementHeader
+      <JudulManajemenAntrian
         onExportCsv={handleExportCsv}
         onRefresh={() => fetchData(dateFilter)}
         onCallNext={handleCallNext}
@@ -184,7 +184,7 @@ export default function ManajemenAntrianPage() {
         </div>
       )}
 
-      <QueueStatsCards
+      <StatistikAntrian
         stats={{
           total: counts.all,
           called: counts.called,
@@ -193,7 +193,7 @@ export default function ManajemenAntrianPage() {
         }}
       />
 
-      <QueueFilterToolbar
+      <FilterAntrian
         searchQuery={searchQuery}
         onSearchChange={(v) => {
           setSearchQuery(v)
@@ -225,7 +225,7 @@ export default function ManajemenAntrianPage() {
         counts={counts}
       />
 
-      <QueueDataTable
+      <TabelAntrian
         rows={paginatedRows}
         page={safePage}
         totalPages={totalPages}
@@ -233,7 +233,7 @@ export default function ManajemenAntrianPage() {
         onPageChange={setPage}
       />
 
-      <DisplayAudioFooterBar loketLabel={loketLabel} />
+      <InfoSuaraDisplay loketLabel={loketLabel} />
     </section>
   )
 }

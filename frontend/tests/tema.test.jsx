@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
-import DashboardShell from '@/components/dashboard/DashboardShell'
+import KerangkaDashboard from '@/components/dashboard/KerangkaDashboard'
 import { gantiTema, KUNCI_TEMA, muatTemaTersimpan, SKRIP_TEMA_AWAL, temaSekarang } from '@/lib/tema'
 
 vi.mock('next/navigation', () => ({
@@ -119,7 +119,7 @@ describe('Tema dashboard: animasi menyebar dari sakelar', () => {
 describe('Sakelar tema di header dashboard', () => {
   it('sakelar matahari/bulan berada di pojok kanan header setelah tanggal dan mengganti tema', async () => {
     window.matchMedia = vi.fn().mockReturnValue({ matches: false })
-    render(<DashboardShell role="petugas">isi</DashboardShell>)
+    render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
 
     const saklar = await screen.findByRole('button', { name: 'Ganti ke tema gelap' })
     const header = saklar.closest('header')
@@ -132,7 +132,7 @@ describe('Sakelar tema di header dashboard', () => {
   })
 
   it('kerangka dashboard memakai kelas tema sehingga Kiosk dan Display tidak ikut berubah', () => {
-    const { container } = render(<DashboardShell role="petugas">isi</DashboardShell>)
+    const { container } = render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
     expect(container.querySelector('.tema-dashboard')).toBeTruthy()
   })
 })

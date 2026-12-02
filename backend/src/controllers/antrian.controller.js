@@ -1,4 +1,4 @@
-import * as service from '../services/queue.service.js';
+import * as service from '../services/antrian.service.js';
 import { simpanPendaftaran } from '../services/pendaftaran.service.js';
 import { ok } from '../utils/http.js';
 

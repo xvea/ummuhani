@@ -4,7 +4,7 @@ import { jakartaDateString, prismaDate, jakartaWeekday, jakartaTimeString } from
 import {
   assertQueueStatus, isQueueStatus, makeTicket, makeKodebooking, normalizeHurufAntrian, sortPoliForKiosk, nextUrutan, QUEUE_STATUS,
   normalizeJenisAntrian, kuotaHariIni, aturanLewati
-} from '../src/utils/queue-rules.js';
+} from '../src/utils/aturan-antrian.js';
 import { AppError } from '../src/utils/http.js';
 import { taskFieldFor, TASK } from '../src/services/task-antrian.service.js';
 

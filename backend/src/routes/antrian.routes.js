@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { AntrianController } from '../controllers/queue.controller.js';
+import { AntrianController } from '../controllers/antrian.controller.js';
 import { authenticate, requirePetugas } from '../middlewares/auth.js';
 import { requiredBody } from '../middlewares/validate.js';
 

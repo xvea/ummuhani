@@ -9,7 +9,7 @@ const STATUS_BADGE = {
   cancelled: { label: 'BATAL', cls: 'bg-slate-200 text-slate-700', codeCls: 'bg-slate-100 text-slate-500 line-through' },
 }
 
-export default function QueueDataTable({ rows, page, totalPages, totalCount, onPageChange }) {
+export default function TabelAntrian({ rows, page, totalPages, totalCount, onPageChange }) {
   return (
     <div className="overflow-hidden kotak-timbul rounded-3xl">
       <div className="overflow-x-auto">

@@ -4,7 +4,7 @@ import { formatMenitDetik } from '@/lib/pelayanan'
 
 // Lima kartu ringkasan Panel Loket. Setiap kartu punya warna latar sendiri (kotak timbul) agar mudah dibedakan:
 // Menunggu = kuning/jingga, Dilewati = merah (U11), Selesai = hijau, Rata Pelayanan = biru atau merah bila melewati target.
-export default function LoketStatsCards({ stats }) {
+export default function StatistikLoket({ stats }) {
   const rata = stats.rataPelayanan
   const target = formatMenitDetik(stats.targetPelayananDetik)
   const melewatiTarget = rata.detik !== null && rata.detik > stats.targetPelayananDetik

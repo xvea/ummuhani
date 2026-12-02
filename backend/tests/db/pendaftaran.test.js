@@ -2,7 +2,7 @@ import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { skipDb, resetDatabase, buatPoli, buatPetugas, prisma } from '../helpers/database.js';
-import { createQueue, callNext, skip, finish } from '../../src/services/queue.service.js';
+import { createQueue, callNext, skip, finish } from '../../src/services/antrian.service.js';
 import { createApp } from '../../src/app.js';
 import { hashPassword } from '../../src/utils/password.js';
 import { jakartaWeekday } from '../../src/utils/date.js';

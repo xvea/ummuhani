@@ -1,6 +1,6 @@
 'use client'
 
-export default function RegistrationActionFooter({
+export default function TombolSimpanPendaftaran({
   activeTicket,
   loketLabel,
   petugasName,

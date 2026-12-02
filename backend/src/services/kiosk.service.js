@@ -1,6 +1,6 @@
 import { prisma } from '../config/prisma.js';
 import { todayDate, jakartaDateString, jakartaTimeString, jakartaWeekday } from '../utils/date.js';
-import { QUEUE_STATUS, comparePoliForKiosk, kuotaHariIni } from '../utils/queue-rules.js';
+import { QUEUE_STATUS, comparePoliForKiosk, kuotaHariIni } from '../utils/aturan-antrian.js';
 
 // Jadwal praktik hari ini beserta dokternya. `db` bisa prisma atau transaksi (tx).
 export function jadwalHariIni(db, kodePoli = null, hari = jakartaWeekday()) {

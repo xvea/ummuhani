@@ -1,9 +1,9 @@
 'use client'
 
-import DisplaySyncFooterCard from '@/components/dashboard/petugas/jadwaldokter/DisplaySyncFooterCard'
-import DoctorScheduleFilterBar from '@/components/dashboard/petugas/jadwaldokter/DoctorScheduleFilterBar'
-import DoctorScheduleHeroBanner from '@/components/dashboard/petugas/jadwaldokter/DoctorScheduleHeroBanner'
-import DoctorScheduleTable from '@/components/dashboard/petugas/jadwaldokter/DoctorScheduleTable'
+import InfoSinkronDisplay from '@/components/dashboard/petugas/jadwal-dokter/InfoSinkronDisplay'
+import FilterJadwalDokter from '@/components/dashboard/petugas/jadwal-dokter/FilterJadwalDokter'
+import BannerJadwalDokter from '@/components/dashboard/petugas/jadwal-dokter/BannerJadwalDokter'
+import TabelJadwalDokter from '@/components/dashboard/petugas/jadwal-dokter/TabelJadwalDokter'
 import api, { sesiBerakhir } from '@/lib/api'
 import { createKioskSocket } from '@/lib/socket'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -139,14 +139,14 @@ export default function JadwalDokterPage() {
 
   return (
     <section className="space-y-5">
-      <DoctorScheduleHeroBanner
+      <BannerJadwalDokter
         activeDoctors={activeDoctors}
         totalDoctors={schedules.length}
         activePolies={activePolies}
         onAddClick={() => setShowAddModal(true)}
       />
 
-      <DoctorScheduleFilterBar
+      <FilterJadwalDokter
         selectedDay={selectedDay}
         todayName={todayName}
         onDayChange={setSelectedDay}
@@ -161,9 +161,9 @@ export default function JadwalDokterPage() {
         onSearchChange={setSearchQuery}
       />
 
-      <DoctorScheduleTable items={filtered} viewMode={viewMode} onTogglePresence={handleTogglePresence} />
+      <TabelJadwalDokter items={filtered} viewMode={viewMode} onTogglePresence={handleTogglePresence} />
 
-      <DisplaySyncFooterCard />
+      <InfoSinkronDisplay />
 
       {showAddModal && (
         <div

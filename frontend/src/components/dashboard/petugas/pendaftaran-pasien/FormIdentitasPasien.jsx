@@ -2,7 +2,7 @@
 
 import { hitungUsia } from '@/lib/bukti-pendaftaran'
 
-export default function PatientIdentityFormCard({ form, todayIso, onChange, mode = 'lama' }) {
+export default function FormIdentitasPasien({ form, todayIso, onChange, mode = 'lama' }) {
   const pasienBaru = mode === 'baru'
   const ageLabel = hitungUsia(form.tanggalLahir, todayIso)
 

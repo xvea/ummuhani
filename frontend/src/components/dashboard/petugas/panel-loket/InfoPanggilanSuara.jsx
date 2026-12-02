@@ -1,6 +1,6 @@
 'use client'
 
-export default function AudioCallBanner({ activeTicket, loketLabel, waitingCount = 0, dilewatiCount = 0, onDismiss, dismissed }) {
+export default function InfoPanggilanSuara({ activeTicket, loketLabel, waitingCount = 0, dilewatiCount = 0, onDismiss, dismissed }) {
   if (dismissed) return null
 
   if (activeTicket) {

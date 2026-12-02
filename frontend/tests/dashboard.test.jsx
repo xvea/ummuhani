@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
-import DashboardShell from '@/components/dashboard/DashboardShell'
+import KerangkaDashboard from '@/components/dashboard/KerangkaDashboard'
 import { formatLoket, MENU, menuAktif } from '@/components/dashboard/menu'
 import PanelLoketPage from '@/app/dashboard/petugas/page'
 import PendaftaranPasienPage from '@/app/dashboard/petugas/pendaftaran/page'
@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('Kerangka dashboard Petugas Loket', () => {
   it('menampilkan menu petugas sesuai Figma', () => {
     sesi(petugas)
-    render(<DashboardShell role="petugas">isi</DashboardShell>)
+    render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
     for (const label of ['Dashboard (Panel Loket)', 'Pendaftaran Pasien', 'Manajemen Antrian', 'Jadwal Dokter']) {
       expect(screen.getByText(label)).toBeTruthy()
     }
@@ -52,7 +52,7 @@ describe('Kerangka dashboard Petugas Loket', () => {
 
   it('menampilkan nama petugas dan nomor loket dari sesi', async () => {
     sesi(petugas)
-    render(<DashboardShell role="petugas">isi</DashboardShell>)
+    render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
     await waitFor(() => expect(screen.getByText('Siti Aminah')).toBeTruthy())
     expect(screen.getAllByText(/Loket 01/).length).toBeGreaterThan(0)
     expect(api.get).toHaveBeenCalledWith('/auth/me')
@@ -60,7 +60,7 @@ describe('Kerangka dashboard Petugas Loket', () => {
 
   it('menandai menu yang sedang dibuka', () => {
     sesi(petugas)
-    render(<DashboardShell role="petugas">isi</DashboardShell>)
+    render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
     expect(screen.getByText('Dashboard (Panel Loket)').closest('a').getAttribute('aria-current')).toBe('page')
   })
 
@@ -68,12 +68,12 @@ describe('Kerangka dashboard Petugas Loket', () => {
     sesi(petugas)
     const animate = vi.fn()
     HTMLElement.prototype.animate = animate
-    const { container, rerender } = render(<DashboardShell role="petugas">isi</DashboardShell>)
+    const { container, rerender } = render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
     const penanda = container.querySelector('nav[aria-label="Menu dashboard"] > span[aria-hidden="true"]')
     expect(penanda.style.opacity).toBe('1')
 
     pathname = '/dashboard/petugas/antrian'
-    rerender(<DashboardShell role="petugas">isi</DashboardShell>)
+    rerender(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
 
     expect(screen.getByText('Manajemen Antrian').closest('a').getAttribute('aria-current')).toBe('page')
     expect(penanda.style.opacity).toBe('1')
@@ -84,7 +84,7 @@ describe('Kerangka dashboard Petugas Loket', () => {
   it('garis penanda disembunyikan bila halaman tidak cocok dengan menu mana pun', () => {
     pathname = '/dashboard/petugas-lain'
     sesi(petugas)
-    const { container } = render(<DashboardShell role="petugas">isi</DashboardShell>)
+    const { container } = render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
     const penanda = container.querySelector('nav[aria-label="Menu dashboard"] > span[aria-hidden="true"]')
     expect(penanda.style.opacity).toBe('0')
   })
@@ -92,7 +92,7 @@ describe('Kerangka dashboard Petugas Loket', () => {
   it('menu yang halamannya belum dibuat tidak bisa diklik', () => {
     pathname = '/dashboard/admin'
     sesi(admin)
-    render(<DashboardShell role="admin">isi</DashboardShell>)
+    render(<KerangkaDashboard role="admin">isi</KerangkaDashboard>)
     const rekap = screen.getByText('Rekap Antrian').closest('[aria-disabled]')
     expect(rekap.getAttribute('aria-disabled')).toBe('true')
     expect(screen.getByText('Rekap Antrian').closest('a')).toBeNull()
@@ -104,9 +104,9 @@ describe('Kerangka dashboard Petugas Loket', () => {
       return Promise.resolve({ data: { success: true, data: [] } })
     })
     render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <PanelLoketPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
     expect(screen.getByText('Dashboard Panel Loket')).toBeTruthy()
     await waitFor(() => expect(screen.getByText(/Selamat bertugas, Siti Aminah/)).toBeTruthy())
@@ -125,9 +125,9 @@ describe('Kerangka dashboard Petugas Loket', () => {
     })
 
     render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <PendaftaranPasienPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
 
     const input = screen.getByPlaceholderText(/Masukkan No\. RM pasien/i)
@@ -255,9 +255,9 @@ describe('Panel Loket: status loket, Cetak Rekap, dan Lihat Seluruh Pasien', () 
       })
     })
     render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <PanelLoketPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
     await screen.findByText(/Selamat bertugas, Siti Aminah/)
     fireEvent.click(await screen.findByRole('button', { name: 'Cetak Rekap Antrian' }))
@@ -314,7 +314,7 @@ describe('Kerangka dashboard Admin', () => {
   it('menampilkan menu admin sesuai Figma tanpa label loket', async () => {
     pathname = '/dashboard/admin'
     sesi(admin)
-    render(<DashboardShell role="admin">isi</DashboardShell>)
+    render(<KerangkaDashboard role="admin">isi</KerangkaDashboard>)
     for (const label of ['Dashboard', 'Rekap Antrian', 'Manajemen Poli', 'Manajemen Pegawai']) {
       expect(screen.getByText(label)).toBeTruthy()
     }
@@ -337,7 +337,7 @@ describe('Keluar Sistem', () => {
   it('menghapus sesi di Backend lalu memuat ulang halaman login (data halaman lama ikut terhapus)', async () => {
     sesi(petugas)
     api.post.mockResolvedValue({ data: { success: true } })
-    render(<DashboardShell role="petugas">isi</DashboardShell>)
+    render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
 
     fireEvent.click(screen.getByText('Keluar Sistem'))
 
@@ -348,7 +348,7 @@ describe('Keluar Sistem', () => {
   it('tetap kembali ke login walaupun permintaan logout gagal', async () => {
     sesi(petugas)
     api.post.mockRejectedValue(new Error('Network Error'))
-    render(<DashboardShell role="petugas">isi</DashboardShell>)
+    render(<KerangkaDashboard role="petugas">isi</KerangkaDashboard>)
 
     fireEvent.click(screen.getByText('Keluar Sistem'))
 
@@ -391,9 +391,9 @@ describe('Tampilan Pendaftaran Pasien (Chat 6)', () => {
   function tampilkan() {
     apiPendaftaran()
     return render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <PendaftaranPasienPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
   }
 
@@ -450,9 +450,9 @@ describe('Tampilan Pendaftaran Pasien (Chat 6)', () => {
       isiSaatCetak.push({ teks: lembar?.textContent || '', diBody: lembar?.parentElement === document.body })
     })
     render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <PendaftaranPasienPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
     await waitFor(() => expect(screen.getByRole('option', { name: /Poli Umum/ })).toBeTruthy())
 
@@ -515,9 +515,9 @@ describe('Tampilan Manajemen Antrian & Jadwal Dokter (Chat 6)', () => {
     pathname = '/dashboard/petugas/antrian'
     apiDaftar()
     const { container } = render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <ManajemenAntrianPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
     await waitFor(() => expect(screen.getAllByText('A-001').length).toBeGreaterThan(0))
     expect(screen.getByText('Monitoring dan pengelolaan antrian pendaftaran serta poli')).toBeTruthy()
@@ -532,9 +532,9 @@ describe('Tampilan Manajemen Antrian & Jadwal Dokter (Chat 6)', () => {
     pathname = '/dashboard/petugas/jadwal-dokter'
     apiDaftar()
     const { container } = render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <JadwalDokterPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
     await waitFor(() => expect(screen.getAllByText('Poli Umum').length).toBeGreaterThan(0))
     expect(screen.getByText('Status kehadiran dokter, jam praktik, dan kuota pasien hari ini')).toBeTruthy()

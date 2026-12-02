@@ -1,4 +1,4 @@
-import { cariPasien, getPatient } from '../services/patient.service.js';
+import { cariPasien, getPatient } from '../services/pasien.service.js';
 import { ok } from '../utils/http.js';
 
 export async function cari(req, res) {

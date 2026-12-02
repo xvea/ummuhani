@@ -1,6 +1,6 @@
 'use client'
 
-export default function QueueStatsCards({ stats }) {
+export default function StatistikAntrian({ stats }) {
   const cards = [
     {
       label: 'TOTAL HARI INI',

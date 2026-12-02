@@ -126,7 +126,7 @@ function kurangiAnimasi() {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
-export default function DashboardShell({ role, children }) {
+export default function KerangkaDashboard({ role, children }) {
   const pathname = usePathname()
   const menu = MENU[role]
   const [user, setUser] = useState(null)

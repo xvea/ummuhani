@@ -1,6 +1,6 @@
 import * as poli from './poli.controller.js';
 import * as auth from './auth.controller.js';
-import * as report from './report.controller.js';
+import * as report from './rekap.controller.js';
 
 // AdminController facade is kept separate from AuthController/PoliController
 // so the route surface follows the Class Diagram terminology in the backlog.

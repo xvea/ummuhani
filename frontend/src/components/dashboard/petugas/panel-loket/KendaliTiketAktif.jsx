@@ -14,7 +14,7 @@ function formatWibTime(value) {
     .replace('.', ':')} WIB`
 }
 
-export default function ActiveTicketControlCard({
+export default function KendaliTiketAktif({
   activeTicket,
   loketLabel,
   waitingCount,

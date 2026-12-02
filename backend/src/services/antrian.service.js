@@ -1,7 +1,7 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
 import { dateFromQuery, todayDate, jakartaDateString, prismaDate } from '../utils/date.js';
-import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus, normalizeJenisAntrian, dataAntrianPublik, aturanLewati } from '../utils/queue-rules.js';
+import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus, normalizeJenisAntrian, dataAntrianPublik, aturanLewati } from '../utils/aturan-antrian.js';
 import { catatTask, TASK } from './task-antrian.service.js';
 import { jadwalHariIni, kuotaPoli } from './kiosk.service.js';
 

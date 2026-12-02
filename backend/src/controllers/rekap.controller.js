@@ -1,4 +1,4 @@
-import * as service from '../services/report.service.js';
+import * as service from '../services/rekap.service.js';
 import { ok } from '../utils/http.js';
 
 export async function list(req, res) {

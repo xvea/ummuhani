@@ -2,7 +2,7 @@
 
 import { speakIndonesianTts } from '@/lib/tts'
 
-export default function DisplayAudioFooterBar({ loketLabel }) {
+export default function InfoSuaraDisplay({ loketLabel }) {
   const handleTestVoice = () => {
     speakIndonesianTts(
       `Uji coba suara panggilan. Nomor antrian A-033, silakan menuju ${loketLabel || 'Loket 01'}.`,

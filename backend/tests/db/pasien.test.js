@@ -5,7 +5,7 @@ import { skipDb, resetDatabase, prisma } from '../helpers/database.js';
 import { createApp } from '../../src/app.js';
 import { hashPassword } from '../../src/utils/password.js';
 import { env } from '../../src/config/env.js';
-import { buatPasienBaru, perbaruiPasien, normBerikutnya, validasiDataPasien } from '../../src/services/patient.service.js';
+import { buatPasienBaru, perbaruiPasien, normBerikutnya, validasiDataPasien } from '../../src/services/pasien.service.js';
 import { seedDemoPasien, DEMO_PASIEN } from '../../scripts/demo-data.js';
 
 // Data pasien untuk halaman Pendaftaran (Keputusan 20): cari pasien lama, No. RM otomatis, NIK/BPJS tidak ganda.

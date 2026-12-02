@@ -1,9 +1,9 @@
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
 import { todayDate } from '../utils/date.js';
-import { QUEUE_STATUS, normalizeJenisAntrian } from '../utils/queue-rules.js';
-import { fetchQueue, assertMilikLoket } from './queue.service.js';
-import { validasiDataPasien, buatPasienBaru, perbaruiPasien, bentukPasien } from './patient.service.js';
+import { QUEUE_STATUS, normalizeJenisAntrian } from '../utils/aturan-antrian.js';
+import { fetchQueue, assertMilikLoket } from './antrian.service.js';
+import { validasiDataPasien, buatPasienBaru, perbaruiPasien, bentukPasien } from './pasien.service.js';
 import { pastikanDokterBisaDipilih } from './dokter.service.js';
 
 // Simpan pendaftaran pasien ke tiket yang sedang dilayani loket ini (Keputusan 20, F45).

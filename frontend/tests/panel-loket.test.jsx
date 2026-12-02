@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import api from '@/lib/api'
-import DashboardShell, { INTERVAL_CEK_SESI } from '@/components/dashboard/DashboardShell'
+import KerangkaDashboard, { INTERVAL_CEK_SESI } from '@/components/dashboard/KerangkaDashboard'
 import PanelLoketPage from '@/app/dashboard/petugas/page'
 import ManajemenAntrianPage from '@/app/dashboard/petugas/antrian/page'
 
@@ -66,9 +66,9 @@ function dataLoket(rows) {
 
 function bukaPanel() {
   return render(
-    <DashboardShell role="petugas">
+    <KerangkaDashboard role="petugas">
       <PanelLoketPage />
-    </DashboardShell>
+    </KerangkaDashboard>
   )
 }
 
@@ -333,11 +333,11 @@ describe('Panel Loket: <Activity> dan sesi', () => {
     dataLoket([tiket('A-001', 'waiting')])
     api.post.mockRejectedValue({ response: { status: 409, data: { message: 'Masih ada antrean yang sedang dipanggil' } } })
     const tampil = (mode) => (
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <Activity mode={mode}>
           <PanelLoketPage />
         </Activity>
-      </DashboardShell>
+      </KerangkaDashboard>
     )
     const { rerender } = render(tampil('visible'))
     const tombol = await screen.findByRole('button', { name: /Panggil Berikutnya/ })
@@ -383,9 +383,9 @@ describe('Manajemen Antrian: Panggil Berikutnya ikut antrean bersama', () => {
     })
     api.post.mockResolvedValue({ data: { data: tiket('B-001', 'called') } })
     render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <ManajemenAntrianPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
     const tombol = await screen.findByRole('button', { name: /Panggil Antrian/ })
     fireEvent.click(tombol)
@@ -402,9 +402,9 @@ describe('Manajemen Antrian: Panggil Berikutnya ikut antrean bersama', () => {
       return Promise.resolve({ data: { success: true, data: [] } })
     })
     render(
-      <DashboardShell role="petugas">
+      <KerangkaDashboard role="petugas">
         <ManajemenAntrianPage />
-      </DashboardShell>
+      </KerangkaDashboard>
     )
     const baris = await screen.findByText('A-002')
     expect(baris.closest('tr').textContent).toContain('BATAL')

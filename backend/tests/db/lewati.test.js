@@ -2,8 +2,8 @@ import { test, beforeEach, afterEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { skipDb, resetDatabase, buatPoli, buatPetugas, prisma } from '../helpers/database.js';
-import { createQueue, callNext, recall, skip, finish, callDirect, listQueues, getDisplayState } from '../../src/services/queue.service.js';
-import { getReport } from '../../src/services/report.service.js';
+import { createQueue, callNext, recall, skip, finish, callDirect, listQueues, getDisplayState } from '../../src/services/antrian.service.js';
+import { getReport } from '../../src/services/rekap.service.js';
 import { createApp } from '../../src/app.js';
 import { hashPassword } from '../../src/utils/password.js';
 

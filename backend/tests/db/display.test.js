@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { skipDb, resetDatabase, buatPoli, buatPetugas, prisma } from '../helpers/database.js';
 import { createApp } from '../../src/app.js';
-import { createQueue, callNext, recall, finish, skip } from '../../src/services/queue.service.js';
+import { createQueue, callNext, recall, finish, skip } from '../../src/services/antrian.service.js';
 
 // Data awal Display TV ruang tunggu (FR-04, AD #2): nomor yang dipanggil + loket, status tiap loket,
 // dan jumlah pasien menunggu di antrean bersama. Endpoint publik, tanpa data pasien (B13).

@@ -1,9 +1,9 @@
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { skipDb, resetDatabase, buatPoli, buatPetugas, prisma } from '../helpers/database.js';
-import { createQueue, callNext, recall, skip, finish } from '../../src/services/queue.service.js';
+import { createQueue, callNext, recall, skip, finish } from '../../src/services/antrian.service.js';
 import { catatTask, TASK } from '../../src/services/task-antrian.service.js';
-import { getReport } from '../../src/services/report.service.js';
+import { getReport } from '../../src/services/rekap.service.js';
 import { jakartaDateString } from '../../src/utils/date.js';
 
 const admin = { login: 'admin.tes', grupuser: 'admin' };

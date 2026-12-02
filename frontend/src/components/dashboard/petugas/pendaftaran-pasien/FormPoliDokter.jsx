@@ -1,6 +1,6 @@
 'use client'
 
-export default function ClinicDoctorFormCard({ form, polies, onChange }) {
+export default function FormPoliDokter({ form, polies, onChange }) {
   return (
     <div className="kotak-timbul rounded-3xl p-6">
       <div className="mb-5 flex items-center justify-between">

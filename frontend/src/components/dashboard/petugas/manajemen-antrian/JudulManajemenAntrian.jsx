@@ -1,6 +1,6 @@
 'use client'
 
-export default function QueueManagementHeader({
+export default function JudulManajemenAntrian({
   onExportCsv,
   onRefresh,
   onCallNext,

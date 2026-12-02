@@ -1,6 +1,6 @@
 'use client'
 
-export default function DoctorScheduleHeroBanner({ activeDoctors, totalDoctors, activePolies, onAddClick }) {
+export default function BannerJadwalDokter({ activeDoctors, totalDoctors, activePolies, onAddClick }) {
   return (
     <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0D631B] via-[#15803D] to-[#005A8A] p-6 text-white shadow-md">
       <div className="flex flex-wrap items-center justify-between gap-4">

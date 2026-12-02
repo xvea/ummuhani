@@ -1,6 +1,6 @@
 'use client'
 
-export default function ActiveTicketHeaderBar({ activeTicket, loketLabel }) {
+export default function InfoTiketDilayani({ activeTicket, loketLabel }) {
   return (
     <div className="kotak-timbul flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-3.5">
       <div className="flex flex-wrap items-center gap-4 text-xs">

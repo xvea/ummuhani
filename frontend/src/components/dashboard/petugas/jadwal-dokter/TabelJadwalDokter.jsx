@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 
-export default function DoctorScheduleTable({ items, viewMode, onTogglePresence }) {
+export default function TabelJadwalDokter({ items, viewMode, onTogglePresence }) {
   const presentCount = items.filter((d) => d.hadir).length
   const absentCount = items.length - presentCount
 

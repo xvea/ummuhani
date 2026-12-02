@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import * as c from '../controllers/patient.controller.js';
+import * as c from '../controllers/pasien.controller.js';
 import { authenticate, authorize } from '../middlewares/auth.js';
 
 const router = Router();
