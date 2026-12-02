@@ -123,17 +123,17 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-[url('/bg1.png')] bg-cover bg-no-repeat p-4">
+    <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden latar-rs p-4">
       <div className="mb-6 flex flex-col items-center text-center">
         <img src="/logo.svg" alt="Logo RS Ummu Hani" height={75} width={100} />
         <span className="text-xs font-semibold tracking-widest text-emerald-800 uppercase">Rumah Sakit Umum</span>
-        <p className="mt-1 text-xs font-medium text-slate-500">Portal Masuk Petugas Loket &amp; Administrator</p>
+        <p className="mt-1 text-xs font-semibold text-slate-700">Portal Masuk Petugas Loket &amp; Administrator</p>
       </div>
 
-      <div className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-8 shadow-xl shadow-slate-200/50">
+      <div className="kotak-rs w-full max-w-md rounded-2xl p-8">
         <div className="mb-6 text-center">
           <h1 className="text-lg font-bold text-slate-800">Masuk untuk Memulai Sesi Anda</h1>
-          <p className="mt-0.5 text-xs text-slate-400">Gunakan identitas dinas yang terdaftar pada SIMRS</p>
+          <p className="mt-0.5 text-xs text-slate-600">Gunakan username atau NIP dan password dari Admin RS</p>
         </div>
 
         <div className="mb-6 flex gap-1 rounded-xl border border-slate-200/60 bg-slate-100/80 p-1">
@@ -141,7 +141,7 @@ export default function LoginPage() {
             type="button"
             onClick={() => setActiveTab('petugas')}
             className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
-              activeTab === 'petugas' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+              activeTab === 'petugas' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-800'
             }`}
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -158,7 +158,7 @@ export default function LoginPage() {
             type="button"
             onClick={() => setActiveTab('admin')}
             className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all ${
-              activeTab === 'admin' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+              activeTab === 'admin' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-800'
             }`}
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -177,7 +177,7 @@ export default function LoginPage() {
           <PesanSementara
             durasi={8000}
             onTutup={() => setKeteranganDitutup(true)}
-            className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800"
+            className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800"
           >
             {keterangan}
           </PesanSementara>
@@ -218,7 +218,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={() => setInfoLupa((v) => !v)}
                 aria-expanded={infoLupa}
-                className="cursor-pointer rounded text-[11px] font-medium text-emerald-600 underline-offset-2 transition-colors hover:text-emerald-800 hover:underline focus-visible:underline focus-visible:outline-none"
+                className="cursor-pointer rounded text-xs font-medium text-emerald-700 underline-offset-2 transition-colors hover:text-emerald-800 hover:underline focus-visible:underline focus-visible:outline-none"
               >
                 Lupa Password?
               </button>
@@ -251,7 +251,7 @@ export default function LoginPage() {
               role="note"
               durasi={8000}
               onTutup={() => setInfoLupa(false)}
-              className="rounded-lg border border-emerald-100 bg-emerald-50 p-2.5 text-[11px] leading-relaxed text-emerald-800"
+              className="rounded-lg border border-emerald-100 bg-emerald-50 p-2.5 text-xs leading-relaxed text-emerald-800"
             >
               Hubungi Administrator untuk mengatur ulang password Anda. Admin dapat mengganti password di menu Manajemen Pegawai.
             </PesanSementara>
@@ -268,7 +268,7 @@ export default function LoginPage() {
               <span className="text-xs font-medium text-slate-600">Ingat perangkat loket ini</span>
             </label>
             {activeTab === 'petugas' && perangkat?.loket ? (
-              <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-400">
+              <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                 Loket Aktif: #{String(perangkat.loket).padStart(2, '0')}
               </span>
             ) : null}
@@ -277,7 +277,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 py-3 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition duration-150 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-70"
+            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 py-3 text-xs font-bold text-white shadow-md shadow-emerald-700/20 transition duration-150 hover:-translate-y-0.5 hover:bg-emerald-800 hover:shadow-lg active:scale-[0.98] active:bg-emerald-900 disabled:opacity-70 disabled:hover:translate-y-0"
           >
             {loading ? 'Memproses...' : 'Sign In'}
             {!loading && (
@@ -308,7 +308,7 @@ export default function LoginPage() {
                 </svg>
                 <div className="flex-1">
                   <span className="block text-xs font-bold text-red-800">Login Gagal:</span>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-red-600">{errorMessage}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-red-600">{errorMessage}</p>
                 </div>
                 <button type="button" aria-label="Tutup pesan" onClick={tutup} className="p-0.5 text-red-400 hover:text-red-600">
                   <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -320,7 +320,7 @@ export default function LoginPage() {
           </PesanSementara>
         )}
 
-        <div className="mt-6 flex items-center border-t border-slate-100 pt-4 text-[11px] text-slate-500">
+        <div className="mt-6 flex items-center border-t border-slate-100 pt-4 text-xs text-slate-500">
           <span
             className={`mr-1.5 inline-block h-2 w-2 rounded-full ${
               statusServer === 'online' ? 'bg-emerald-500' : statusServer === 'terputus' ? 'bg-red-500' : 'bg-slate-300'

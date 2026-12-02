@@ -310,3 +310,11 @@ describe('Login: kembali ke halaman login setelah masuk', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })
+
+describe('Login: tanpa nama sistem luar (Keputusan 19)', () => {
+  it('tidak menyebut SIMRS, BPJS, SEP, Dukcapil, atau SatuSehat', () => {
+    const { container } = render(<LoginPage />)
+    expect(container.textContent).not.toMatch(/SIMRS|BPJS|\bSEP\b|Dukcapil|SatuSehat/i)
+    expect(screen.getByText(/password dari Admin RS/)).toBeTruthy()
+  })
+})

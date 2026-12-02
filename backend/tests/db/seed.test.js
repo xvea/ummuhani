@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { skipDb, resetDatabase, buatPoli, prisma } from '../helpers/database.js';
 import { seedDemoPoli, seedDemoDokter, seedDemoPetugas } from '../../scripts/demo-data.js';
 import { listPoli } from '../../src/services/poli.service.js';
-import { createQueue } from '../../src/services/queue.service.js';
+import { createQueue } from '../../src/services/antrian.service.js';
 
 beforeEach(async () => { if (!skipDb) await resetDatabase(); });
 after(async () => { await prisma.$disconnect(); });

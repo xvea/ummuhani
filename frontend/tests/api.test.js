@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import api, { tanganiSesiBerakhir } from '@/lib/api'
+import api, { sesiBerakhir, tanganiSesiBerakhir } from '@/lib/api'
 
 describe('Modul API', () => {
   it('memakai alamat relatif /api agar bisa dibuka dari perangkat lain di jaringan RS', () => {
@@ -50,5 +50,12 @@ describe('Sesi berakhir di dashboard', () => {
 
   it('pengalih sesi terpasang di modul API', () => {
     expect(api.interceptors.response.handlers.some((h) => h?.rejected === tanganiSesiBerakhir)).toBe(true)
+  })
+
+  it('sesiBerakhir() mengenali 401 di dashboard agar halaman tidak menulis error merah saat dialihkan ke login', () => {
+    expect(sesiBerakhir({ response: { status: 401 }, config: { url: '/antrian' } })).toBe(true)
+    expect(sesiBerakhir({ response: { status: 500 }, config: { url: '/antrian' } })).toBe(false)
+    expect(sesiBerakhir({ response: { status: 401 }, config: { url: '/auth/login' } })).toBe(false)
+    expect(sesiBerakhir(new Error('Network Error'))).toBe(false)
   })
 })

@@ -1,0 +1,5 @@
+# Pintasan Windows harus berakhiran baris CRLF, skrip Linux harus LF.
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh  text eol=lf
+*.conf text eol=lf

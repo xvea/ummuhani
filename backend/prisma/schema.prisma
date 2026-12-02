@@ -38,6 +38,8 @@ model Poli {
   kuota         Int?
   // Urutan tampil di Kiosk, diatur Admin (angka kecil tampil lebih dulu).
   urutan        Int     @default(0)
+  // Ikon kartu poli di Kiosk, dipilih Admin; kosong = ditentukan otomatis dari nama poli.
+  ikon          String? @db.VarChar(20)
 
   pendaftaran Pendaftaran[]
   dokter      Dokter[]
@@ -63,12 +65,14 @@ model Pasien {
 }
 
 model Dokter {
-  kodedokter   String  @id @db.VarChar(50)
-  namadokter   String  @db.VarChar(40)
-  spesialisasi String? @db.VarChar(30)
-  // 1 = hadir, 0 = tidak hadir
-  aktif        Int     @db.TinyInt
-  kode_poli    String? @db.VarChar(20)
+  kodedokter          String    @id @db.VarChar(50)
+  namadokter          String    @db.VarChar(40)
+  spesialisasi        String?   @db.VarChar(30)
+  // 1 = aktif, 0 = nonaktif (diatur Admin)
+  aktif               Int       @db.TinyInt
+  kode_poli           String?   @db.VarChar(20)
+  // Tanggal dokter ditandai tidak hadir oleh petugas loket; hanya berlaku untuk tanggal itu
+  tidak_hadir_tanggal DateTime? @db.Date
 
   poliRef     Poli?          @relation(fields: [kode_poli], references: [kode_poli], onUpdate: Cascade, onDelete: SetNull)
   jadwal      JadwalDokter[]
@@ -114,6 +118,10 @@ model Pendaftaran {
   loket              Int?
   waktu_dipanggil    DateTime?
   jumlah_panggil     Int       @default(0)
+  // Nomor yang dilewati (Keputusan 21): berapa kali dilewati dan kapan terakhir dilewati.
+  // Nomor kembali ke antrean setelah beberapa pasien lain dipanggil; setelah batas lewati statusnya Batal.
+  jumlah_lewati      Int       @default(0)
+  waktu_dilewati     DateTime?
 
   pasien     Pasien?      @relation(fields: [norm], references: [norm], onUpdate: NoAction, onDelete: NoAction)
   poliRef    Poli?        @relation(fields: [poli], references: [kode_poli], onUpdate: NoAction, onDelete: NoAction)
@@ -133,8 +141,8 @@ model Pendaftaran {
   @@map("Pendaftaran")
 }
 
-// task1 = tiket diambil, task2 = selesai didaftarkan di loket.
-// task3-task7 (poli, dokter, farmasi) disiapkan untuk integrasi dengan sistem RS.
+// Kode task mengikuti aturan BPJS/Kemenkes: task1 = tiket diambil, task2 = dipanggil ke loket,
+// task3 = selesai di loket. task4-task7 (poli, dokter, farmasi) diisi SIMRS rumah sakit saat integrasi.
 model TaskAntrian {
   kodebooking String    @id @db.VarChar(50)
   tanggal     DateTime  @db.Date

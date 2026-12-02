@@ -1,4 +1,5 @@
 import * as service from '../services/poli.service.js';
+import { dokterPoliHariIni } from '../services/dokter.service.js';
 import { ok } from '../utils/http.js';
 
 export async function list(req, res) {
@@ -37,4 +38,21 @@ export async function remove(req, res) {
   const result = await service.deletePoli(kode_poli);
   req.app.get('socketManager').broadcastUpdate({ actionType: 'deleted', poli: { kode_poli } });
   return ok(res, result);
+}
+
+export async function setSemuaStatus(req, res) {
+  const hasil = await service.setSemuaStatus(req.body?.aktifonline);
+  if (hasil.jumlah) req.app.get('socketManager').broadcastUpdate({ actionType: 'status', poli: { kode_poli: null, semua: true } });
+  return ok(res, hasil);
+}
+
+export async function aturUrutan(req, res) {
+  const polies = await service.aturUrutan(req.body?.urutan);
+  req.app.get('socketManager').broadcastUpdate({ actionType: 'urutan', poli: { kode_poli: null, semua: true } });
+  return ok(res, polies);
+}
+
+// Dokter yang praktik hari ini di poli ini, untuk pilihan dokter di halaman Pendaftaran.
+export async function dokterHariIni(req, res) {
+  return ok(res, await dokterPoliHariIni(req.params.kode_poli));
 }

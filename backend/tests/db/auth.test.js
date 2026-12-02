@@ -84,7 +84,7 @@ test('akun nonaktif ditolak dan tidak mendapat sesi', { skip: skipDb }, async ()
 
 test('login lewat tab yang salah ditolak tanpa memutus sesi yang sedang aktif', { skip: skipDb }, async () => {
   const pertama = await login({ login: 'admin.tes', password: PASSWORD, grupuser: 'admin' });
-  const tokenAktif = pertama.body.data.token;
+  const tokenAktif = cookieSesi(pertama).split(';')[0].split('=')[1];
 
   const res = await login({ login: 'admin.tes', password: PASSWORD, grupuser: 'petugas' });
   assert.equal(res.status, 403);
@@ -161,4 +161,45 @@ test('data pasien hanya bisa dibuka petugas atau admin yang login', { skip: skip
   const denganLogin = await request(app).get('/api/pasien/000001').set('Cookie', cookie);
   assert.equal(denganLogin.status, 200);
   assert.equal(denganLogin.body.data.norm, '000001');
+});
+
+test('CRUD akun petugas mendukung multi-poli, nip, loket, dan aktif tanpa mengembalikan password/token (US-028..032)', { skip: skipDb }, async () => {
+  await prisma.poli.createMany({
+    data: [
+      { kode_poli: 'UMUM', poli: 'Poli Umum', huruf_antrian: 'A', aktifonline: 1, urutan: 1 },
+      { kode_poli: 'ANAK', poli: 'Poli Anak', huruf_antrian: 'B', aktifonline: 1, urutan: 2 }
+    ]
+  });
+  const adminRes = await login({ login: 'admin.tes', password: PASSWORD, grupuser: 'admin' });
+  const token = cookieSesi(adminRes).split(';')[0].split('=')[1];
+
+  const created = await request(app)
+    .post('/api/admin/users')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ login: 'multi.loket', password: 'Password123', namalengkap: 'Petugas Multi', poli: 'umum, anak', nip: '199001012020011001', loket: 5, aktif: 1 });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.poli, 'UMUM,ANAK');
+  assert.equal(created.body.data.loket, 5);
+  assert.equal(created.body.data.nip, '199001012020011001');
+  assert.equal(created.body.data.aktif, 1);
+  assert.equal(created.body.data.password, undefined);
+  assert.equal(created.body.data.token, undefined);
+
+  const updated = await request(app)
+    .put('/api/admin/users/multi.loket')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ poli: 'ANAK', loket: 6, aktif: 0 });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.data.poli, 'ANAK');
+  assert.equal(updated.body.data.loket, 6);
+  assert.equal(updated.body.data.aktif, 0);
+});
+
+test('respons login tidak memuat token; token hanya di cookie HttpOnly', { skip: skipDb }, async () => {
+  const res = await login({ login: 'siti.loket1', password: PASSWORD });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.token, undefined);
+  assert.equal(JSON.stringify(res.body).includes(cookieSesi(res).split(';')[0].split('=')[1]), false);
+  assert.match(cookieSesi(res), /HttpOnly/i);
+  assert.equal(res.body.data.user.login, 'siti.loket1');
 });
