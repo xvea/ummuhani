@@ -146,3 +146,33 @@ describe('pesanKesalahan', () => {
     })
   })
 })
+
+describe('identitas pasien (Langkah 4)', () => {
+  it('isianDariPasien mengisi seluruh data dan IDENTITAS_KOSONG mengosongkannya', async () => {
+    const { isianDariPasien, IDENTITAS_KOSONG } = await import('@/lib/pendaftaran')
+    const pasien = {
+      norm: '000003', nama: 'Budi', nik: '3303010101800003', no_bpjs: null,
+      tgllahir: '1980-01-01', jenis_kelamin: 'L', telp: '0812', alamat: 'Purbalingga',
+    }
+    expect(isianDariPasien(pasien)).toEqual({
+      norm: '000003', nama: 'Budi', nik: '3303010101800003', noBpjs: '',
+      tanggalLahir: '1980-01-01', jenisKelamin: 'L', telepon: '0812', alamat: 'Purbalingga',
+    })
+    expect(Object.keys(IDENTITAS_KOSONG).sort()).toEqual(Object.keys(isianDariPasien(pasien)).sort())
+    expect(Object.values(IDENTITAS_KOSONG).every((v) => v === '')).toBe(true)
+    expect(isianDariPasien(null)).toEqual({ ...IDENTITAS_KOSONG })
+  })
+
+  it('nikLengkap dan pemilikIdentitas', async () => {
+    const { nikLengkap, pemilikIdentitas } = await import('@/lib/pendaftaran')
+    expect(nikLengkap('3303 0101-0180.0003')).toBe('3303010101800003')
+    expect(nikLengkap('330301010180000')).toBeNull()
+    expect(nikLengkap('33030101018000031')).toBeNull()
+    const galat = (status, details) => ({ response: { status, data: { details } } })
+    expect(pemilikIdentitas(galat(409, { field: 'nik', norm: '000003' }))).toEqual({ norm: '000003', field: 'nik' })
+    expect(pemilikIdentitas(galat(409, { field: 'no_bpjs', norm: '000001' }))).toEqual({ norm: '000001', field: 'no_bpjs' })
+    expect(pemilikIdentitas(galat(409, { field: 'dokter' }))).toBeNull()
+    expect(pemilikIdentitas(galat(400, { field: 'nik', norm: '000003' }))).toBeNull()
+    expect(pemilikIdentitas(new Error('x'))).toBeNull()
+  })
+})

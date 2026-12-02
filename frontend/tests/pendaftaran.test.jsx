@@ -67,12 +67,50 @@ const dokterUmum = {
   ],
 }
 
+// Data pasien demo (sama dengan seed Backend) dan pencarian sederhana seperti GET /api/pasien?cari=.
+const pasienDemo = (norm, nama, nik, extra = {}) => ({
+  norm,
+  nama,
+  nik,
+  no_bpjs: null,
+  tgllahir: '1980-01-01',
+  jenis_kelamin: 'L',
+  telp: `0812000000${norm.slice(-2)}`,
+  alamat: `Jl. Merdeka ${Number(norm)}, Purbalingga`,
+  ...extra,
+})
+const DATA_PASIEN = [
+  pasienDemo('000001', 'Ahmad Sutrisno', '3303010101800001', { no_bpjs: '0001234567801' }),
+  pasienDemo('000002', 'Siti Aminah', '3303014101850002', { jenis_kelamin: 'P' }),
+  pasienDemo('000003', 'Budi Hartono', '3303010101800003', { alamat: 'Jl. Merdeka 3, Purbalingga' }),
+  pasienDemo('000008', 'Budi Santoso', '3303010101900008', { tgllahir: '1990-01-01' }),
+]
+let cariTertunda = null
+function cariPasienPalsu(kata = '') {
+  if (cariTertunda) return cariTertunda
+  const q = kata.trim()
+  if (!/^[\d\s.-]+$/.test(q) && q.length < 3) {
+    return Promise.reject({ response: { status: 400, data: { message: 'Nama pasien minimal 3 huruf' } } })
+  }
+  if (q === 'Pasien') {
+    const banyak = Array.from({ length: 10 }, (_, i) => pasienDemo(String(100 + i).padStart(6, '0'), `Pasien ${i}`, `33030101019000${10 + i}`))
+    return Promise.resolve({ data: { success: true, data: { pasien: banyak, lebih: true } } })
+  }
+  const angka = q.replace(/[\s.-]/g, '')
+  const pasien = DATA_PASIEN.filter((p) =>
+    /^\d+$/.test(angka)
+      ? p.norm === angka.padStart(6, '0') || p.nik === angka || p.no_bpjs === angka
+      : p.nama.toLowerCase().includes(q.toLowerCase())
+  )
+  return Promise.resolve({ data: { success: true, data: { pasien, lebih: false } } })
+}
+
 let dipanggil = []
 let jadwal = {}
 function dataServer({ rows = [], dokter = { UMUM: dokterUmum } } = {}) {
   dipanggil = rows
   jadwal = dokter
-  api.get.mockImplementation((url) => {
+  api.get.mockImplementation((url, opsi) => {
     if (url === '/auth/me') return Promise.resolve({ data: { success: true, data: petugas } })
     if (url === '/antrian?status=called') return Promise.resolve({ data: { success: true, data: dipanggil } })
     const cocok = /^\/poli\/([^/]+)\/dokter-hari-ini$/.exec(url)
@@ -81,22 +119,12 @@ function dataServer({ rows = [], dokter = { UMUM: dokterUmum } } = {}) {
       if (data instanceof Error) return Promise.reject(data)
       return Promise.resolve({ data: { success: true, data: data || { kode_poli: cocok[1], dokter: [] } } })
     }
+    if (url === '/pasien') return cariPasienPalsu(opsi?.params?.cari)
     if (url.startsWith('/pasien/')) {
-      return Promise.resolve({
-        data: {
-          success: true,
-          data: {
-            norm: '000003',
-            nama: 'Budi Hartono',
-            nik: '3303010101800003',
-            no_bpjs: null,
-            tgllahir: '1980-01-01',
-            jenis_kelamin: 'L',
-            telp: '081200000003',
-            alamat: 'Jl. Merdeka 3, Purbalingga',
-          },
-        },
-      })
+      const pasien = DATA_PASIEN.find((p) => p.norm === decodeURIComponent(url.slice(8)))
+      return pasien
+        ? Promise.resolve({ data: { success: true, data: pasien } })
+        : Promise.reject({ response: { status: 404, data: { message: 'Pasien tidak ditemukan' } } })
     }
     return Promise.reject(new Error(`URL tidak terduga: ${url}`))
   })
@@ -124,6 +152,7 @@ function isiPasienBaru() {
 }
 
 beforeEach(() => {
+  cariTertunda = null
   for (const key of Object.keys(socket.handlers)) delete socket.handlers[key]
   api.post.mockReset()
   api.put.mockReset()
@@ -280,7 +309,7 @@ describe('Simpan pendaftaran ke tiket yang sedang dilayani', () => {
     api.put.mockResolvedValue(hasilSimpan({ norm: '000003', pasien: { norm: '000003' }, pasien_baru: false }))
     buka()
     await waitFor(() => expect(tombolSimpan().disabled).toBe(false))
-    fireEvent.change(screen.getByPlaceholderText(/Masukkan No\. RM pasien/), { target: { value: '3' } })
+    fireEvent.change(screen.getByPlaceholderText(/Cari No\. RM, NIK/), { target: { value: '3' } })
     fireEvent.click(screen.getByRole('button', { name: /Cari/ }))
     await waitFor(() => expect(screen.getByPlaceholderText('Nama lengkap sesuai KTP').value).toBe('Budi Hartono'))
     expect(screen.getByPlaceholderText('330301...').value).toBe('3303010101800003')
@@ -387,5 +416,148 @@ describe('Simpan pendaftaran ke tiket yang sedang dilayani', () => {
     rerender(tampil('visible'))
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
     expect(screen.getByPlaceholderText('Nama lengkap sesuai KTP').value).toBe('Rina Wulandari')
+  })
+})
+
+describe('Pasien Lama dan Pasien Baru (Chat 8 Langkah 4)', () => {
+  const nama = () => screen.getByPlaceholderText('Nama lengkap sesuai KTP')
+  const kotakCari = () => screen.getByPlaceholderText(/Cari No\. RM, NIK/)
+  async function siap() {
+    dataServer({ rows: [tiket('A001')] })
+    buka()
+    await waitFor(() => expect(tombolSimpan().disabled).toBe(false))
+  }
+  function cari(kata) {
+    fireEvent.change(kotakCari(), { target: { value: kata } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cari Pasien' }))
+  }
+
+  it('cari nama: daftar hasil ditampilkan dulu, pilih mengisi seluruh data, Ganti Pasien kembali ke daftar', async () => {
+    await siap()
+    cari('budi')
+    const daftar = await screen.findByRole('list', { name: 'Hasil cari pasien lama' })
+    expect(within(daftar).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByText(/2 pasien ditemukan untuk "budi"/)).toBeTruthy()
+    expect(nama().value).toBe('')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pilih Budi Santoso (No. RM 000008)' }))
+    expect(nama().value).toBe('Budi Santoso')
+    expect(screen.getByPlaceholderText('330301...').value).toBe('3303010101900008')
+    expect(document.querySelector('input[type="date"]').value).toBe('1990-01-01')
+    expect(screen.getByPlaceholderText('0812-3456-7890').value).toBe('081200000008')
+    expect(screen.getByText('000008', { selector: 'span' })).toBeTruthy()
+    expect(screen.queryByRole('list', { name: 'Hasil cari pasien lama' })).toBeNull()
+
+    // Data pasien lama tetap bisa diperbarui.
+    fireEvent.change(screen.getByPlaceholderText('0812-3456-7890'), { target: { value: '081377778888' } })
+    expect(screen.getByPlaceholderText('0812-3456-7890').value).toBe('081377778888')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ganti Pasien' }))
+    expect(nama().value).toBe('')
+    expect(screen.getByRole('list', { name: 'Hasil cari pasien lama' })).toBeTruthy()
+  })
+
+  it('cari NIK atau No. RM yang cocok persis langsung memilih pasiennya', async () => {
+    await siap()
+    cari('3303 0141 0185 0002')
+    await waitFor(() => expect(nama().value).toBe('Siti Aminah'))
+    expect(screen.getByRole('radio', { name: 'Perempuan' }).checked).toBe(true)
+    expect(api.get).toHaveBeenCalledWith('/pasien', { params: { cari: '3303 0141 0185 0002' } })
+
+    cari('1')
+    await waitFor(() => expect(nama().value).toBe('Ahmad Sutrisno'))
+    expect(screen.getByPlaceholderText('0001234567891').value).toBe('0001234567801')
+  })
+
+  it('tidak ditemukan, kata terlalu pendek, dan hasil terlalu banyak diberi keterangan', async () => {
+    await siap()
+    cari('Joko')
+    expect((await screen.findByRole('status')).textContent).toMatch(/“Joko” tidak ditemukan/)
+    expect(nama().value).toBe('')
+
+    cari('Bu')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/minimal 3 huruf/)
+
+    cari('Pasien')
+    expect(await screen.findByText(/Menampilkan 10 pasien pertama untuk "Pasien"/)).toBeTruthy()
+  })
+
+  it('pindah tab mengosongkan data pasien tab sebelumnya, isian kunjungan tetap', async () => {
+    await siap()
+    fireEvent.change(screen.getByPlaceholderText(/Catatan keluhan/), { target: { value: 'Demam' } })
+    fireEvent.click(screen.getByRole('radio', { name: /Pasien Umum/ }))
+    cari('3')
+    await waitFor(() => expect(nama().value).toBe('Budi Hartono'))
+
+    fireEvent.click(screen.getByRole('tab', { name: /Pasien Baru/ }))
+    expect(nama().value).toBe('')
+    expect(screen.getByPlaceholderText('330301...').value).toBe('')
+    expect(screen.getByPlaceholderText('Jl. MT Haryono No. 14, Purbalingga').value).toBe('')
+    expect(screen.getByRole('radio', { name: 'Laki-laki' }).checked).toBe(false)
+    expect(screen.getByText('Dibuat otomatis saat disimpan')).toBeTruthy()
+    expect(screen.queryByText(/PASIEN DITEMUKAN/)).toBeNull()
+    expect(screen.getByPlaceholderText(/Catatan keluhan/).value).toBe('Demam')
+    expect(screen.getByRole('radio', { name: /Pasien Umum/ }).checked).toBe(true)
+
+    fireEvent.change(nama(), { target: { value: 'Pasien Baru Ketik' } })
+    fireEvent.click(screen.getByRole('tab', { name: /Pasien Lama/ }))
+    expect(nama().value).toBe('')
+    expect(kotakCari().value).toBe('')
+    expect(screen.getByText('Cari pasien lama terlebih dahulu')).toBeTruthy()
+  })
+
+  it('jawaban pencarian yang terlambat setelah pindah tab tidak mengisi formulir', async () => {
+    await siap()
+    let jawab
+    cariTertunda = new Promise((r) => (jawab = r))
+    cari('3')
+    fireEvent.click(screen.getByRole('tab', { name: /Pasien Baru/ }))
+    await act(async () => jawab({ data: { success: true, data: { pasien: [DATA_PASIEN[2]], lebih: false } } }))
+    expect(nama().value).toBe('')
+  })
+
+  it('Pasien Baru dengan NIK terdaftar diberi tahu dan diarahkan ke Pasien Lama', async () => {
+    await siap()
+    fireEvent.click(screen.getByRole('tab', { name: /Pasien Baru/ }))
+    fireEvent.change(screen.getByPlaceholderText('330301...'), { target: { value: '3303010101800099' } })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByTestId('nik-terdaftar')).toBeNull()
+
+    fireEvent.change(screen.getByPlaceholderText('330301...'), { target: { value: '3303010101800003' } })
+    const peringatan = await screen.findByTestId('nik-terdaftar')
+    expect(peringatan.textContent).toMatch(/NIK ini sudah terdaftar atas Budi Hartono \(No\. RM 000003\)/)
+
+    // NIK diubah lagi: peringatan hilang.
+    fireEvent.change(screen.getByPlaceholderText('330301...'), { target: { value: '330301010180000' } })
+    await waitFor(() => expect(screen.queryByTestId('nik-terdaftar')).toBeNull())
+    fireEvent.change(screen.getByPlaceholderText('330301...'), { target: { value: '3303010101800003' } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Buka di Pasien Lama' }))
+    await waitFor(() => expect(nama().value).toBe('Budi Hartono'))
+    expect(screen.getByRole('tab', { name: /Pasien Lama/ }).getAttribute('aria-selected')).toBe('true')
+    expect(kotakCari().value).toBe('000003')
+    expect(screen.queryByTestId('nik-terdaftar')).toBeNull()
+  })
+
+  it('NIK ganda ditolak Backend saat simpan: tombol membuka data pasien lamanya', async () => {
+    await siap()
+    api.put.mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          message: 'NIK sudah terdaftar atas pasien Budi Hartono (No. RM 000003). Gunakan menu Pasien Lama.',
+          details: { field: 'nik', norm: '000003' },
+        },
+      },
+    })
+    fireEvent.click(screen.getByRole('tab', { name: /Pasien Baru/ }))
+    fireEvent.change(nama(), { target: { value: 'Budi H' } })
+    fireEvent.click(tombolSimpan())
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(/NIK sudah terdaftar atas pasien Budi Hartono/)
+    fireEvent.click(within(alert).getByRole('button', { name: 'Buka di Pasien Lama (No. RM 000003)' }))
+    await waitFor(() => expect(nama().value).toBe('Budi Hartono'))
+    expect(screen.getByRole('tab', { name: /Pasien Lama/ }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

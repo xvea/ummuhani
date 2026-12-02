@@ -1,14 +1,76 @@
 'use client'
 
+import { formatTanggalIndonesia } from '@/lib/bukti-pendaftaran'
+
+const JENIS_KELAMIN = { L: 'Laki-laki', P: 'Perempuan' }
+
+// Daftar hasil cari Pasien Lama: petugas memilih pasien yang cocok dengan KTP/kartu berobat.
+function HasilCari({ hasil, onPilih }) {
+  if (!hasil) return null
+  if (!hasil.pasien.length) {
+    return (
+      <div role="status" className="mt-4 rounded-xl border-[1.5px] border-amber-300 bg-amber-50 px-4 py-3 text-sm">
+        <p className="font-extrabold text-amber-900">Pasien dengan kata &ldquo;{hasil.kata}&rdquo; tidak ditemukan.</p>
+        <p className="mt-0.5 text-xs font-semibold text-amber-800">
+          Periksa kembali No. RM, NIK, atau ejaan nama. Bila pasien belum pernah berobat, pilih tab Pasien Baru.
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className="mt-4">
+      <p className="mb-2 text-xs font-bold text-slate-600">
+        {hasil.lebih
+          ? `Menampilkan ${hasil.pasien.length} pasien pertama untuk "${hasil.kata}". Perjelas kata pencarian bila pasien belum terlihat.`
+          : `${hasil.pasien.length} pasien ditemukan untuk "${hasil.kata}". Pilih yang sesuai dengan KTP pasien.`}
+      </p>
+      <ul aria-label="Hasil cari pasien lama" className="space-y-2">
+        {hasil.pasien.map((p) => (
+          <li
+            key={p.norm}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-slate-200 bg-white px-4 py-3"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-black text-slate-800">{p.nama}</span>
+                <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-xs font-extrabold text-emerald-800 tabular-nums">
+                  No. RM {p.norm}
+                </span>
+              </p>
+              <p className="text-xs font-semibold text-slate-600">
+                NIK {p.nik || '-'} · {formatTanggalIndonesia(p.tgllahir)} · {JENIS_KELAMIN[p.jenis_kelamin] || '-'}
+              </p>
+              <p className="truncate text-xs font-medium text-slate-500">{p.alamat || '-'}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onPilih(p)}
+              aria-label={`Pilih ${p.nama} (No. RM ${p.norm})`}
+              className="interaksi-rs rounded-xl border-[1.5px] border-emerald-600 bg-white px-4 py-2 text-sm font-extrabold text-[#0D631B] hover:bg-emerald-50"
+            >
+              Pilih
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default function CariPasien({
   mode,
   onModeChange,
-  normQuery,
-  onNormQueryChange,
+  kataCari,
+  onKataCariChange,
   onSearch,
   searching,
+  hasilCari,
+  onPilih,
   foundPatient,
+  onGantiPasien,
   lookupError,
+  pemilikNik,
+  onBukaPasienLama,
 }) {
   return (
     <div className={`kotak-timbul rounded-3xl p-6 ${mode === 'baru' ? 'timbul-biru' : 'timbul-hijau'}`}>
@@ -75,21 +137,24 @@ export default function CariPasien({
           </label>
           <input
             id="cari-pasien-lama"
-            type="text"
-            value={normQuery}
-            onChange={(e) => onNormQueryChange(e.target.value)}
-            placeholder="Masukkan No. RM pasien (contoh: 000001)..."
+            type="search"
+            maxLength={100}
+            value={kataCari}
+            onChange={(e) => onKataCariChange(e.target.value)}
+            placeholder="Cari No. RM, NIK, No. BPJS, atau nama pasien (contoh: 000001)..."
             className="min-w-[240px] flex-1 rounded-xl border-[1.5px] border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
           />
           <button
             type="submit"
-            disabled={searching || !normQuery.trim()}
+            disabled={searching || !kataCari.trim()}
             className="interaksi-rs rounded-xl bg-[#0D631B] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_3px_0_rgba(6,61,16,0.45)] hover:bg-[#094a14] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {searching ? 'Mencari...' : 'Cari Pasien'}
           </button>
         </form>
       )}
+
+      {mode === 'lama' && !foundPatient && <HasilCari hasil={hasilCari} onPilih={onPilih} />}
 
       {/* Pasien Baru: penjelasan registrasi */}
       {mode === 'baru' && (
@@ -102,6 +167,28 @@ export default function CariPasien({
             KTP. <strong className="font-extrabold text-slate-800">No. Rekam Medis dibuat otomatis</strong> oleh sistem saat
             data disimpan.
           </p>
+        </div>
+      )}
+
+      {/* Pasien Baru dengan NIK yang sudah terdaftar: diarahkan ke Pasien Lama (Keputusan 20) */}
+      {mode === 'baru' && pemilikNik && (
+        <div
+          role="alert"
+          data-testid="nik-terdaftar"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-amber-300 bg-amber-50 px-4 py-3"
+        >
+          <p className="text-sm font-semibold text-amber-900">
+            {pemilikNik.field === 'no_bpjs' ? 'No. Kartu BPJS' : 'NIK'} ini sudah terdaftar atas{' '}
+            <strong className="font-black">{pemilikNik.nama || 'pasien lain'}</strong> (No. RM{' '}
+            <strong className="font-black tabular-nums">{pemilikNik.norm}</strong>). Pasien ini adalah pasien lama.
+          </p>
+          <button
+            type="button"
+            onClick={() => onBukaPasienLama(pemilikNik.norm)}
+            className="interaksi-rs rounded-xl bg-[#0D631B] px-4 py-2 text-sm font-extrabold text-white shadow-[0_3px_0_rgba(6,61,16,0.45)] hover:bg-[#094a14]"
+          >
+            Buka di Pasien Lama
+          </button>
         </div>
       )}
 
@@ -121,7 +208,7 @@ export default function CariPasien({
                 </span>
                 <span className="text-sm font-black text-slate-800">{foundPatient.nama}</span>
                 <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-xs font-extrabold text-[#166534]">
-                  Data Valid
+                  Terpilih
                 </span>
               </div>
               <p className="mt-0.5 text-xs font-semibold text-slate-600">
@@ -129,6 +216,15 @@ export default function CariPasien({
               </p>
             </div>
           </div>
+          {onGantiPasien && (
+            <button
+              type="button"
+              onClick={onGantiPasien}
+              className="interaksi-rs rounded-xl border-[1.5px] border-slate-300 bg-white px-4 py-2 text-sm font-extrabold text-slate-700 hover:bg-slate-100"
+            >
+              Ganti Pasien
+            </button>
+          )}
         </div>
       )}
 

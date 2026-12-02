@@ -31,6 +31,48 @@ export function labelDokter(dokter) {
   return dokter.hadir ? nama : `${nama} (tidak hadir)`
 }
 
+// Isian identitas pasien kosong. Pindah tab Pasien Lama/Baru hanya mengosongkan bagian ini;
+// isian kunjungan (penjamin, dokter, keterangan) tetap karena milik tiket, bukan milik pasien.
+export const IDENTITAS_KOSONG = Object.freeze({
+  norm: '',
+  nama: '',
+  nik: '',
+  noBpjs: '',
+  tanggalLahir: '',
+  jenisKelamin: '',
+  telepon: '',
+  alamat: '',
+})
+
+// Isian identitas dari data pasien Backend (hasil cari Pasien Lama).
+export function isianDariPasien(pasien) {
+  if (!pasien) return { ...IDENTITAS_KOSONG }
+  return {
+    norm: pasien.norm || '',
+    nama: pasien.nama || '',
+    nik: pasien.nik || '',
+    noBpjs: pasien.no_bpjs || '',
+    tanggalLahir: pasien.tgllahir || '',
+    jenisKelamin: pasien.jenis_kelamin || '',
+    telepon: pasien.telp || '',
+    alamat: pasien.alamat || '',
+  }
+}
+
+// NIK lengkap 16 digit (spasi, titik, tanda hubung diabaikan seperti di Backend), atau null.
+export function nikLengkap(nilai) {
+  const angka = String(nilai || '').replace(/[\s.-]/g, '')
+  return /^\d{16}$/.test(angka) ? angka : null
+}
+
+// Pasien lain yang sudah memakai NIK/No. BPJS ini (Backend menjawab 409 dengan details.norm).
+export function pemilikIdentitas(err) {
+  const details = err?.response?.data?.details
+  if (err?.response?.status !== 409 || !details?.norm) return null
+  if (!['nik', 'no_bpjs'].includes(details.field)) return null
+  return { norm: details.norm, field: details.field }
+}
+
 // Isi permintaan PUT /api/antrian/:tiketreg/pendaftaran dari isian formulir.
 export function isianPendaftaran(form, mode) {
   return {

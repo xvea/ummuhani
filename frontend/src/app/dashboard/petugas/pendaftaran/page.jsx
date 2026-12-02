@@ -11,7 +11,17 @@ import TombolSimpanPendaftaran from '@/components/dashboard/petugas/pendaftaran-
 import api, { sesiBerakhir } from '@/lib/api'
 import { gabungAntrian } from '@/lib/antrian-loket'
 import { susunBuktiPendaftaran } from '@/lib/bukti-pendaftaran'
-import { isianPendaftaran, kunciTiket, penjaminDariTiket, pesanKesalahan, tiketDilayaniLoket } from '@/lib/pendaftaran'
+import {
+  IDENTITAS_KOSONG,
+  isianDariPasien,
+  isianPendaftaran,
+  kunciTiket,
+  nikLengkap,
+  pemilikIdentitas,
+  penjaminDariTiket,
+  pesanKesalahan,
+  tiketDilayaniLoket,
+} from '@/lib/pendaftaran'
 import { createKioskSocket, gabungRuang } from '@/lib/socket'
 import { useCetakLembar } from '@/lib/useCetakLembar'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -23,14 +33,7 @@ function getTodayIso() {
 // Isian awal untuk tiket yang sedang dilayani: poli, penjamin, dan tanggal berobat mengikuti tiket (Keputusan 20 B–D).
 function createInitialForm(tiket = null) {
   return {
-    norm: '',
-    nama: '',
-    nik: '',
-    noBpjs: '',
-    tanggalLahir: '',
-    jenisKelamin: '',
-    telepon: '',
-    alamat: '',
+    ...IDENTITAS_KOSONG,
     jenisPenjamin: penjaminDariTiket(tiket),
     poli: tiket?.poli || '',
     dokter: '',
@@ -39,27 +42,25 @@ function createInitialForm(tiket = null) {
   }
 }
 
-// Isian pasien dari data Backend (cari Pasien Lama).
-function isianDariPasien(pasien) {
-  return {
-    norm: pasien.norm || '',
-    nama: pasien.nama || '',
-    nik: pasien.nik || '',
-    noBpjs: pasien.no_bpjs || '',
-    tanggalLahir: pasien.tgllahir || '',
-    jenisKelamin: pasien.jenis_kelamin || '',
-    telepon: pasien.telp || '',
-    alamat: pasien.alamat || '',
-  }
+// Hasil cari yang cocok persis dengan nomor yang diketik (No. RM, NIK, No. BPJS) dipilih langsung;
+// hasil cari nama selalu ditampilkan dulu agar petugas mencocokkan dengan KTP pasien.
+function cocokNomor(pasien, kata) {
+  const angka = kata.replace(/[\s.-]/g, '')
+  if (!/^\d+$/.test(angka)) return false
+  return pasien.norm === angka.padStart(6, '0') || pasien.nik === angka || pasien.no_bpjs === angka
 }
 
 export default function PendaftaranPasienPage() {
   const { user } = useSesi()
   const [mode, setMode] = useState('lama')
-  const [normQuery, setNormQuery] = useState('')
+  const [kataCari, setKataCari] = useState('')
   const [searching, setSearching] = useState(false)
+  const [hasilCari, setHasilCari] = useState(null)
   const [foundPatient, setFoundPatient] = useState(null)
   const [lookupError, setLookupError] = useState('')
+  const [pemilikNik, setPemilikNik] = useState(null)
+  // Nomor urut pencarian: jawaban pencarian lama (sebelum pindah tab/tiket) diabaikan.
+  const urutCari = useRef(0)
   const [antrianDipanggil, setAntrianDipanggil] = useState([])
   const [memuatTiket, setMemuatTiket] = useState(true)
   const [galatTiket, setGalatTiket] = useState(false)
@@ -106,11 +107,19 @@ export default function PendaftaranPasienPage() {
     setKunciTerakhir(kunci)
     setForm(createInitialForm(activeTicket))
     setMode('lama')
-    setNormQuery('')
+    setKataCari('')
+    setHasilCari(null)
     setFoundPatient(null)
     setLookupError('')
+    setPemilikNik(null)
+    setSearching(false)
     if (kunci) setFeedback(null)
   }
+
+  // Jawaban pencarian yang dikirim untuk tiket sebelumnya diabaikan.
+  useEffect(() => {
+    urutCari.current += 1
+  }, [kunci])
 
   // Dokter poli tiket ini yang praktik hari ini. `poli` dicatat agar hasil poli lama tidak dipakai untuk tiket baru.
   const muatDokter = useCallback(async (kodePoli) => {
@@ -189,39 +198,111 @@ export default function PendaftaranPasienPage() {
   const loketLabel = formatLoket(user?.loket) || 'Loket 01'
   const terkunci = !activeTicket
 
+  // Pasien Baru: NIK 16 digit yang sudah terdaftar langsung diberi tahu, sebelum petugas mengisi seluruh formulir.
+  const periksaNik = async (nilai) => {
+    const nik = nikLengkap(nilai)
+    const urut = ++urutCari.current
+    setPemilikNik(null)
+    if (!nik) return
+    try {
+      const res = await api.get('/pasien', { params: { cari: nik } })
+      const pemilik = (res.data?.data?.pasien || []).find((p) => p.nik === nik)
+      if (urut === urutCari.current && pemilik) setPemilikNik({ norm: pemilik.norm, nama: pemilik.nama, field: 'nik' })
+    } catch {
+      // Pemeriksaan awal saja; Backend tetap menolak NIK ganda saat disimpan.
+    }
+  }
+
   const handleFieldChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }))
+    if (field === 'nik' && mode === 'baru') periksaNik(value)
+  }
+
+  const pilihPasien = (pasien) => {
+    setFoundPatient(pasien)
+    setLookupError('')
+    setForm((prev) => ({ ...prev, ...isianDariPasien(pasien) }))
+  }
+
+  // Pindah tab Pasien Lama/Baru mengosongkan data pasien tab sebelumnya (Keputusan 20).
+  const gantiMode = (nextMode) => {
+    if (nextMode === mode) return
+    urutCari.current += 1
+    setMode(nextMode)
+    setForm((prev) => ({ ...prev, ...IDENTITAS_KOSONG }))
+    setKataCari('')
+    setHasilCari(null)
+    setFoundPatient(null)
+    setLookupError('')
+    setPemilikNik(null)
+    setSearching(false)
+    setFeedback(null)
   }
 
   const handleSearchPatient = async () => {
-    const trimmed = normQuery.trim()
-    if (!trimmed || terkunci) return
+    const kata = kataCari.trim()
+    if (!kata || terkunci) return
+    const urut = ++urutCari.current
 
     setSearching(true)
     setLookupError('')
+    setHasilCari(null)
     setFoundPatient(null)
+    setForm((prev) => ({ ...prev, ...IDENTITAS_KOSONG }))
 
     try {
-      const res = await api.get(`/pasien/${encodeURIComponent(trimmed)}`)
-      const pasien = res.data?.data
-      if (pasien) {
-        setFoundPatient(pasien)
-        setForm((prev) => ({ ...prev, ...isianDariPasien(pasien) }))
-      }
+      const res = await api.get('/pasien', { params: { cari: kata } })
+      if (urut !== urutCari.current) return
+      const pasien = Array.isArray(res.data?.data?.pasien) ? res.data.data.pasien : []
+      setHasilCari({ kata, pasien, lebih: Boolean(res.data?.data?.lebih) })
+      if (pasien.length === 1 && cocokNomor(pasien[0], kata)) pilihPasien(pasien[0])
     } catch (err) {
-      if (!sesiBerakhir(err)) {
-        setLookupError(err?.response?.data?.message || 'Pasien tidak ditemukan berdasarkan nomor rekam medis.')
+      if (urut === urutCari.current && !sesiBerakhir(err)) {
+        setLookupError(pesanKesalahan(err, 'Pencarian pasien gagal. Coba lagi.').pesan)
       }
     } finally {
-      setSearching(false)
+      if (urut === urutCari.current) setSearching(false)
+    }
+  }
+
+  const gantiPasien = () => {
+    setFoundPatient(null)
+    setForm((prev) => ({ ...prev, ...IDENTITAS_KOSONG }))
+  }
+
+  // Dari peringatan NIK terdaftar: pindah ke Pasien Lama dan buka data pasien itu.
+  const bukaPasienLama = async (norm) => {
+    const urut = ++urutCari.current
+    setMode('lama')
+    setForm((prev) => ({ ...prev, ...IDENTITAS_KOSONG }))
+    setKataCari(norm)
+    setHasilCari(null)
+    setFoundPatient(null)
+    setPemilikNik(null)
+    setFeedback(null)
+    setLookupError('')
+    try {
+      const res = await api.get(`/pasien/${encodeURIComponent(norm)}`)
+      if (urut === urutCari.current && res.data?.data) {
+        setHasilCari({ kata: norm, pasien: [res.data.data], lebih: false })
+        pilihPasien(res.data.data)
+      }
+    } catch (err) {
+      if (urut === urutCari.current && !sesiBerakhir(err)) {
+        setLookupError(pesanKesalahan(err, 'Data pasien tidak dapat dibuka. Cari ulang dengan No. RM.').pesan)
+      }
     }
   }
 
   const handleReset = () => {
+    urutCari.current += 1
     setForm(createInitialForm(activeTicket))
+    setKataCari('')
+    setHasilCari(null)
     setFoundPatient(null)
     setLookupError('')
-    setNormQuery('')
+    setPemilikNik(null)
+    setSearching(false)
     setFeedback(null)
   }
 
@@ -233,7 +314,7 @@ export default function PendaftaranPasienPage() {
       return
     }
     if (mode === 'lama' && !form.norm) {
-      setFeedback({ type: 'error', message: 'Cari pasien lama dengan No. Rekam Medis terlebih dahulu, atau pilih Pasien Baru.' })
+      setFeedback({ type: 'error', message: 'Cari pasien lama lalu pilih pasiennya terlebih dahulu, atau pilih tab Pasien Baru.' })
       return
     }
 
@@ -271,7 +352,13 @@ export default function PendaftaranPasienPage() {
     } catch (err) {
       if (!sesiBerakhir(err)) {
         const { pesan, rincian } = pesanKesalahan(err)
-        setFeedback({ type: 'error', message: pesan, rincian })
+        const pemilik = pemilikIdentitas(err)
+        setFeedback({
+          type: 'error',
+          message: pesan,
+          rincian,
+          aksi: pemilik ? { label: `Buka di Pasien Lama (No. RM ${pemilik.norm})`, norm: pemilik.norm } : null,
+        })
         // Status tiket atau kehadiran dokter mungkin berubah: muat ulang agar tampilan sesuai Backend.
         if (err?.response?.status === 409) {
           muatTiket()
@@ -303,7 +390,7 @@ export default function PendaftaranPasienPage() {
               : 'border-emerald-200 bg-emerald-50 text-[#0D631B]'
           }`}
         >
-          <div>
+          <div className="space-y-2">
             <p>{feedback.message}</p>
             {feedback.rincian?.length > 0 && (
               <ul className="mt-1.5 list-disc space-y-0.5 pl-4 font-semibold">
@@ -311,6 +398,15 @@ export default function PendaftaranPasienPage() {
                   <li key={teks}>{teks}</li>
                 ))}
               </ul>
+            )}
+            {feedback.aksi && (
+              <button
+                type="button"
+                onClick={() => bukaPasienLama(feedback.aksi.norm)}
+                className="interaksi-rs rounded-lg bg-[#0D631B] px-3 py-1.5 text-xs font-extrabold text-white hover:bg-[#094a14]"
+              >
+                {feedback.aksi.label}
+              </button>
             )}
           </div>
           <button type="button" onClick={() => setFeedback(null)} className="ml-4 opacity-75 hover:opacity-100">
@@ -323,17 +419,18 @@ export default function PendaftaranPasienPage() {
       <fieldset disabled={terkunci} aria-disabled={terkunci} className={`min-w-0 space-y-5 ${terkunci ? 'opacity-60' : ''}`}>
         <CariPasien
           mode={mode}
-          onModeChange={(nextMode) => {
-            setMode(nextMode)
-            setLookupError('')
-            if (nextMode === 'baru') setFoundPatient(null)
-          }}
-          normQuery={normQuery}
-          onNormQueryChange={setNormQuery}
+          onModeChange={gantiMode}
+          kataCari={kataCari}
+          onKataCariChange={setKataCari}
           onSearch={handleSearchPatient}
           searching={searching}
+          hasilCari={hasilCari}
+          onPilih={pilihPasien}
           foundPatient={foundPatient}
+          onGantiPasien={gantiPasien}
           lookupError={lookupError}
+          pemilikNik={pemilikNik}
+          onBukaPasienLama={bukaPasienLama}
         />
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
