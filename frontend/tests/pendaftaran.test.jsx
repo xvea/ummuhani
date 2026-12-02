@@ -719,3 +719,15 @@ describe('Pendaftaran: kehadiran dokter real-time (F46, Chat 9)', () => {
     expect(muatDokter()).toBe(sebelum + 1)
   })
 })
+
+describe('Pendaftaran: label isian terhubung (F42, pembaca layar)', () => {
+  it('setiap isian identitas pasien baru bisa ditemukan lewat labelnya', async () => {
+    dataServer({ rows: [tiket('A001')] })
+    buka()
+    await waitFor(() => expect(tombolSimpan().disabled).toBe(false))
+    fireEvent.click(screen.getByRole('tab', { name: /Pasien Baru/ }))
+    for (const label of [/^Nama Lengkap Pasien/, /^NIK \(16 Digit KTP\)/, /^No\. Kartu BPJS/, /^Tanggal Lahir/, /^Usia Saat Ini/, /^Nomor WhatsApp/, /^Alamat Tempat Tinggal/]) {
+      expect(screen.getByLabelText(label)).toBeTruthy()
+    }
+  })
+})

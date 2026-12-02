@@ -15,7 +15,7 @@ export default function TabelRekap({ baris, tampilTanggal, targetTungguDetik }) 
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[1180px] text-left text-sm">
-        <thead className="border-y-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
+        <thead className="border-y-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-600 uppercase">
           <tr>
             <th className="px-5 py-3">No. Antrian</th>
             <th className="px-4 py-3">Poliklinik Tujuan</th>

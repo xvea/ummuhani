@@ -264,6 +264,17 @@ describe('Kiosk 2 - Pilih poliklinik', () => {
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
   })
 
+  it('kartu poli bisa dipakai dengan keyboard dan pembaca layar (F42): role tombol, label jelas, Enter mengambil tiket', async () => {
+    api.get.mockResolvedValue(dataKiosk(daftarPoli))
+    api.post.mockResolvedValueOnce(tiketA033)
+    render(<KioskPilihPoliPage />)
+    const kartu = await screen.findByRole('button', { name: /^Poli Umum, buka/ })
+    expect(kartu.tabIndex).toBe(0)
+    expect(kartu.getAttribute('aria-label')).toMatch(/Tekan untuk mengambil tiket/)
+    fireEvent.keyDown(kartu, { key: 'Enter' })
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/kiosk/tiket?tiket=A-033'))
+  })
+
   it('poli tutup yang disentuh menampilkan peringatan Kiosk 4 tanpa mengambil tiket', async () => {
     api.get.mockResolvedValue(dataKiosk(daftarPoli))
     render(<KioskPilihPoliPage />)

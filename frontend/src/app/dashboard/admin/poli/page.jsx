@@ -388,10 +388,11 @@ export default function ManajemenPoliPage() {
               type="search"
               value={cari}
               onChange={(e) => setCari(e.target.value)}
+              aria-label="Cari poli"
               placeholder="Cari nama poli atau kode..."
               className={`${KELAS_ISIAN} max-w-md min-w-64 flex-1`}
             />
-            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className={`${KELAS_ISIAN} w-56`}>
+            <select aria-label="Filter status poli" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className={`${KELAS_ISIAN} w-56`}>
               <option value="all">Semua Status (Buka / Tutup)</option>
               <option value="buka">Buka</option>
               <option value="tutup">Tutup</option>
@@ -432,7 +433,7 @@ export default function ManajemenPoliPage() {
       ) : (
         <>
           <div className="kotak-timbul flex flex-wrap items-center gap-3 rounded-2xl p-4">
-            <select value={poliDokter} onChange={(e) => setPoliDokter(e.target.value)} className={`${KELAS_ISIAN} w-64`}>
+            <select aria-label="Filter poliklinik dokter" value={poliDokter} onChange={(e) => setPoliDokter(e.target.value)} className={`${KELAS_ISIAN} w-64`}>
               <option value="all">Semua Poliklinik</option>
               {polies.map((p) => (
                 <option key={p.kode_poli} value={p.kode_poli}>
@@ -444,6 +445,7 @@ export default function ManajemenPoliPage() {
               type="search"
               value={cariDokter}
               onChange={(e) => setCariDokter(e.target.value)}
+              aria-label="Cari dokter"
               placeholder="Cari nama dokter atau kode..."
               className={`${KELAS_ISIAN} max-w-md min-w-64 flex-1`}
             />

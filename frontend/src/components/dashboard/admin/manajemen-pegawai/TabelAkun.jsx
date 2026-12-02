@@ -16,7 +16,7 @@ export default function TabelAkun({ akun, loginSaya, sibuk, onUbah, onAktif, onH
     <div className="kotak-timbul overflow-hidden rounded-3xl">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1060px] text-left text-sm">
-          <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
+          <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-600 uppercase">
             <tr>
               <th className="px-5 py-3.5">Petugas & Nama Lengkap</th>
               <th className="px-4 py-3.5">NIP</th>
@@ -39,7 +39,7 @@ export default function TabelAkun({ akun, loginSaya, sibuk, onUbah, onAktif, onH
                       <span
                         aria-hidden="true"
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-black ${
-                          admin ? 'bg-sky-100 text-sky-800' : aktif ? 'bg-emerald-100 text-[#0D631B]' : 'bg-slate-200 text-slate-500'
+                          admin ? 'bg-sky-100 text-sky-800' : aktif ? 'bg-emerald-100 text-[#0D631B]' : 'bg-slate-200 text-slate-700'
                         }`}
                       >
                         {inisial(a.namalengkap)}

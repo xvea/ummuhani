@@ -173,7 +173,7 @@ export default function TabelJadwalDokter({
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
+            <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-600 uppercase">
               <tr>
                 <th className="px-5 py-3.5">Dokter & Spesialisasi</th>
                 <th className="px-4 py-3.5">Poliklinik</th>

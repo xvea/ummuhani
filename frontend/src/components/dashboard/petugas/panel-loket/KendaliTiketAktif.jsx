@@ -120,7 +120,7 @@ export default function KendaliTiketAktif({
         >
           <span>{actionLoading === 'recall' ? 'Memanggil...' : 'Panggil Ulang'}</span>
           {hasActive && (
-            <span className="rounded-full bg-amber-600 px-1.5 py-0.5 text-xs text-white">
+            <span className="rounded-full bg-amber-700 px-1.5 py-0.5 text-xs text-white">
               x{activeTicket.jumlah_panggil || 1}
             </span>
           )}

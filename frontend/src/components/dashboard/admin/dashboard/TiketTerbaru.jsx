@@ -26,7 +26,7 @@ export default function TiketTerbaru({ tiket }) {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">
-          <thead className="border-y-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
+          <thead className="border-y-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-600 uppercase">
             <tr>
               <th className="px-6 py-3">No. Tiket</th>
               <th className="px-4 py-3">Nama Pasien</th>

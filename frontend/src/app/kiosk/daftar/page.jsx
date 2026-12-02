@@ -224,7 +224,7 @@ function PilihPoliContent() {
                   </svg>
                 </div>
                 <div className="text-left leading-tight">
-                  <span className="block text-xs font-bold tracking-widest uppercase opacity-85">JENIS PASIEN</span>
+                  <span className="block text-sm font-bold tracking-widest uppercase">JENIS PASIEN</span>
                   <span className="block text-base font-extrabold tracking-wide uppercase">
                     {isBpjs ? 'BPJS KESEHATAN' : 'PASIEN UMUM'}
                   </span>
@@ -323,8 +323,20 @@ function PilihPoliContent() {
                 return (
                   <div
                     key={poli.kode_poli}
+                    // F42: kartu bisa dipakai dengan keyboard dan pembaca layar (Tab lalu Enter/Spasi).
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${poli.poli}, ${isOpen ? 'buka' : status === 'penuh' ? 'penuh' : 'tutup'}${
+                      isOpen && sisaKuota !== null && sisaKuota !== undefined ? `, sisa ${sisaKuota}` : ''
+                    }. ${isOpen ? 'Tekan untuk mengambil tiket' : 'Tekan untuk keterangan'}`}
                     onClick={() => handleSelectPoli(poli)}
-                    className={`kotak-timbul interaksi-rs relative flex ${poliList.length <= 6 ? 'h-full' : 'h-[12rem]'} cursor-pointer overflow-hidden rounded-[24px] ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        handleSelectPoli(poli)
+                      }
+                    }}
+                    className={`kotak-timbul interaksi-rs relative flex ${poliList.length <= 6 ? 'h-full' : 'h-[12rem]'} cursor-pointer overflow-hidden rounded-[24px] outline-none focus-visible:ring-4 focus-visible:ring-[#0D631B]/50 ${
                       isOpen ? 'timbul-hijau' : status === 'penuh' ? 'timbul-amber' : 'timbul-abu'
                     }`}
                   >

@@ -53,7 +53,7 @@ export default function FilterJadwalDokter({
               onClick={() => onViewModeChange('table')}
               aria-pressed={viewMode === 'table'}
               className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                viewMode === 'table' ? 'bg-white text-[#0D631B] shadow-2xs' : 'text-slate-500'
+                viewMode === 'table' ? 'bg-white text-[#0D631B] shadow-2xs' : 'text-slate-600'
               }`}
             >
               Tabel
@@ -63,7 +63,7 @@ export default function FilterJadwalDokter({
               onClick={() => onViewModeChange('grid')}
               aria-pressed={viewMode === 'grid'}
               className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                viewMode === 'grid' ? 'bg-white text-[#0D631B] shadow-2xs' : 'text-slate-500'
+                viewMode === 'grid' ? 'bg-white text-[#0D631B] shadow-2xs' : 'text-slate-600'
               }`}
             >
               Grid
@@ -75,6 +75,7 @@ export default function FilterJadwalDokter({
       {/* Dropdowns + Search */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
         <select
+          aria-label="Filter poliklinik"
           value={poliFilter}
           onChange={(e) => onPoliFilterChange(e.target.value)}
           className="rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3.5 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 md:col-span-4"
@@ -88,6 +89,7 @@ export default function FilterJadwalDokter({
         </select>
 
         <select
+          aria-label="Filter status kehadiran"
           value={statusFilter}
           onChange={(e) => onStatusFilterChange(e.target.value)}
           className="rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3.5 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 md:col-span-3"
@@ -101,6 +103,7 @@ export default function FilterJadwalDokter({
 
         <input
           type="search"
+          aria-label="Cari dokter"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Cari nama dokter, spesialisasi, atau kode dokter..."

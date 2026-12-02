@@ -29,6 +29,7 @@ export default function FilterAntrian({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
         <input
           type="search"
+          aria-label="Cari antrian"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Cari No Antrian, No RM, Nama Pasien..."
@@ -36,6 +37,7 @@ export default function FilterAntrian({
         />
 
         <select
+          aria-label="Filter poliklinik"
           value={poliFilter}
           onChange={(e) => onPoliFilterChange(e.target.value)}
           className="rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 md:col-span-3"
@@ -49,6 +51,7 @@ export default function FilterAntrian({
         </select>
 
         <select
+          aria-label="Filter jenis penjamin"
           value={penjaminFilter}
           onChange={(e) => onPenjaminFilterChange(e.target.value)}
           className="rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 md:col-span-2"
@@ -60,6 +63,7 @@ export default function FilterAntrian({
 
         <input
           type="date"
+          aria-label="Tanggal antrian"
           value={dateFilter}
           onChange={(e) => onDateFilterChange(e.target.value)}
           className="rounded-xl border-[1.5px] border-slate-300 bg-white shadow-inner px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-600 md:col-span-3"
@@ -88,6 +92,7 @@ export default function FilterAntrian({
         <div className="flex items-center gap-2">
           <span className="text-xs font-extrabold tracking-wider text-slate-500 uppercase">URUTAN:</span>
           <select
+            aria-label="Urutan"
             value={sortOrder}
             onChange={(e) => onSortOrderChange(e.target.value)}
             className="rounded-lg border-[1.5px] border-slate-300 bg-white shadow-inner px-2.5 py-1 text-sm font-bold text-slate-700 outline-none"

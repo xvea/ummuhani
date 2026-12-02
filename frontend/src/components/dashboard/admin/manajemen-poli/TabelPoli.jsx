@@ -15,7 +15,7 @@ export default function TabelPoli({ polies, perPoli, dokterPerPoli, sibuk, bisaG
     <div className="kotak-timbul overflow-hidden rounded-3xl">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1080px] text-left text-sm">
-          <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
+          <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-600 uppercase">
             <tr>
               <th className="px-4 py-3.5">Urutan Kiosk</th>
               <th className="px-4 py-3.5">Kode</th>

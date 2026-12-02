@@ -44,10 +44,11 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-bold text-slate-700">
+          <label htmlFor="nama-pasien" className="mb-1.5 block text-xs font-bold text-slate-700">
             Nama Lengkap Pasien <span className="text-red-500">*</span>
           </label>
           <input
+            id="nama-pasien"
             type="text"
             value={form.nama}
             onChange={(e) => onChange('nama', e.target.value)}
@@ -90,10 +91,11 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700">
+            <label htmlFor="nik-pasien" className="mb-1.5 block text-xs font-bold text-slate-700">
               NIK (16 Digit KTP) <span className="text-red-500">*</span>
             </label>
             <input
+              id="nik-pasien"
               type="text"
               inputMode="numeric"
               autoComplete="off"
@@ -105,10 +107,11 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700">
+            <label htmlFor="bpjs-pasien" className="mb-1.5 block text-xs font-bold text-slate-700">
               No. Kartu BPJS (13 Digit){form.jenisPenjamin === 'BPJS' && <span className="text-red-500"> *</span>}
             </label>
             <input
+              id="bpjs-pasien"
               type="text"
               inputMode="numeric"
               autoComplete="off"
@@ -122,10 +125,11 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700">
+            <label htmlFor="tanggal-lahir" className="mb-1.5 block text-xs font-bold text-slate-700">
               Tanggal Lahir <span className="text-red-500">*</span>
             </label>
             <input
+              id="tanggal-lahir"
               type="date"
               value={form.tanggalLahir}
               onChange={(e) => onChange('tanggalLahir', e.target.value)}
@@ -134,11 +138,12 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
           </div>
 
           <div>
-            <label className="mb-1.5 flex items-center justify-between text-xs font-bold text-slate-700">
+            <label htmlFor="usia-pasien" className="mb-1.5 flex items-center justify-between text-xs font-bold text-slate-700">
               <span>Usia Saat Ini</span>
-              <span className="text-xs font-semibold text-slate-400">(Kalkulasi Otomatis)</span>
+              <span className="text-xs font-semibold text-slate-500">(Kalkulasi Otomatis)</span>
             </label>
             <input
+              id="usia-pasien"
               type="text"
               readOnly
               value={ageLabel}
@@ -148,10 +153,11 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-bold text-slate-700">
+          <label htmlFor="telepon-pasien" className="mb-1.5 block text-xs font-bold text-slate-700">
             Nomor WhatsApp / Telepon Aktif <span className="text-red-500">*</span>
           </label>
           <input
+            id="telepon-pasien"
             type="tel"
             value={form.telepon}
             onChange={(e) => onChange('telepon', e.target.value)}
@@ -161,10 +167,11 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
         </div>
 
         <div>
-          <label className="mb-1.5 block text-xs font-bold text-slate-700">
+          <label htmlFor="alamat-pasien" className="mb-1.5 block text-xs font-bold text-slate-700">
             Alamat Tempat Tinggal Lengkap (Sesuai KTP / Domisili) <span className="text-red-500">*</span>
           </label>
           <textarea
+            id="alamat-pasien"
             rows={3}
             value={form.alamat}
             onChange={(e) => onChange('alamat', e.target.value)}

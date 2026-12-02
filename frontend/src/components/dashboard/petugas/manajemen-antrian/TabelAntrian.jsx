@@ -17,7 +17,7 @@ export default function TabelAntrian({ rows, page, totalPages, totalCount, onPag
     <div className="overflow-hidden kotak-timbul rounded-3xl">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[820px] text-left text-sm">
-          <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-500 uppercase">
+          <thead className="border-b-[1.5px] border-slate-300 bg-slate-100 text-xs font-extrabold tracking-wider text-slate-600 uppercase">
             <tr>
               <th className="px-4 py-3.5">No Antrian</th>
               <th className="px-4 py-3.5">No RM</th>
