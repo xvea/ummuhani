@@ -75,7 +75,7 @@ pnpm dev
 - Login berhasil membuat cookie sesi **HttpOnly** (`COOKIE_NAME`) yang umurnya sama dengan token (`JWT_EXPIRES_IN`), dan mencatat `terakhir_login`. Satu akun hanya punya satu sesi aktif: login di perangkat lain mengakhiri sesi sebelumnya.
 - Password salah atau akun tidak ada → 401 `Login Gagal`. Akun nonaktif (`aktif = 0`) → 403 dan sesinya yang sedang berjalan ikut berakhir.
 - `GET /api/auth/me` mengembalikan data pengguna yang sedang login. `POST /api/auth/logout` menghapus sesi dan cookie, tetap berhasil walaupun sesi sudah kedaluwarsa.
-- Endpoint petugas/admin (termasuk `GET /api/pasien/:norm`) menerima cookie sesi atau header `Authorization: Bearer <token>`.
+- Endpoint petugas/admin (termasuk `GET /api/pasien/:norm`) menerima cookie sesi atau header `Authorization: Bearer <token>`. Token tidak dikirim di isi respons login (hanya di cookie HttpOnly).
 
 ## 5. Alur antrian
 

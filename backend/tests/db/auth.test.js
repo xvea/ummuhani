@@ -84,7 +84,7 @@ test('akun nonaktif ditolak dan tidak mendapat sesi', { skip: skipDb }, async ()
 
 test('login lewat tab yang salah ditolak tanpa memutus sesi yang sedang aktif', { skip: skipDb }, async () => {
   const pertama = await login({ login: 'admin.tes', password: PASSWORD, grupuser: 'admin' });
-  const tokenAktif = pertama.body.data.token;
+  const tokenAktif = cookieSesi(pertama).split(';')[0].split('=')[1];
 
   const res = await login({ login: 'admin.tes', password: PASSWORD, grupuser: 'petugas' });
   assert.equal(res.status, 403);
@@ -171,7 +171,7 @@ test('CRUD akun petugas mendukung multi-poli, nip, loket, dan aktif tanpa mengem
     ]
   });
   const adminRes = await login({ login: 'admin.tes', password: PASSWORD, grupuser: 'admin' });
-  const token = adminRes.body.data.token;
+  const token = cookieSesi(adminRes).split(';')[0].split('=')[1];
 
   const created = await request(app)
     .post('/api/admin/users')
@@ -193,4 +193,13 @@ test('CRUD akun petugas mendukung multi-poli, nip, loket, dan aktif tanpa mengem
   assert.equal(updated.body.data.poli, 'ANAK');
   assert.equal(updated.body.data.loket, 6);
   assert.equal(updated.body.data.aktif, 0);
+});
+
+test('respons login tidak memuat token; token hanya di cookie HttpOnly', { skip: skipDb }, async () => {
+  const res = await login({ login: 'siti.loket1', password: PASSWORD });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.token, undefined);
+  assert.equal(JSON.stringify(res.body).includes(cookieSesi(res).split(';')[0].split('=')[1]), false);
+  assert.match(cookieSesi(res), /HttpOnly/i);
+  assert.equal(res.body.data.user.login, 'siti.loket1');
 });
