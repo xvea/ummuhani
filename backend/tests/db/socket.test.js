@@ -68,3 +68,36 @@ test('socket dengan sesi yang sudah keluar hanya menerima data umum', { skip: sk
   assert.equal(payload.queue.pasien, undefined);
   assert.equal(payload.queue.tiketreg, 'A-001');
 });
+
+test('data pasien yang baru didaftarkan hanya dikabarkan ke perangkat petugas, tidak ke Display/Kiosk', { skip: skipDb, timeout: 15000 }, async () => {
+  const res = await request(createApp()).post('/api/auth/login').send({ login: 'siti.loket1', password: PASSWORD, grupuser: 'petugas' });
+  const cookie = res.headers['set-cookie'].find((item) => item.startsWith(`${env.cookieName}=`)).split(';')[0];
+
+  const app = createApp();
+  const server = http.createServer(app);
+  const sockets = new SocketManager(server);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const alamat = `http://127.0.0.1:${server.address().port}`;
+  const petugas = ioClient(alamat, { transports: ['websocket'], forceNew: true, extraHeaders: { cookie } });
+  const tv = ioClient(alamat, { transports: ['websocket'], forceNew: true });
+  try {
+    await Promise.all([petugas, tv].map((s) => new Promise((resolve, reject) => { s.once('connect', resolve); s.once('connect_error', reject); })));
+    tv.emit('join:display');
+    tv.emit('join:kiosk');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const diTv = [];
+    tv.on('queue:update', (event) => diTv.push(event));
+    const diterima = new Promise((resolve) => petugas.once('queue:update', resolve));
+    sockets.kabarkanPetugas({ queue: { ...antrean, pasien: { norm: '000001', nama: 'Wahyu Nugroho' } }, actionType: 'register' });
+    const payload = await diterima;
+    assert.equal(payload.actionType, 'register');
+    assert.equal(payload.queue.pasien.nama, 'Wahyu Nugroho');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(diTv.length, 0, 'Display/Kiosk tidak menerima kabar pendaftaran');
+  } finally {
+    petugas.disconnect();
+    tv.disconnect();
+    sockets.io.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
