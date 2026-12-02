@@ -17,7 +17,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal()),
-  default: { get: vi.fn(), post: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
 }))
 vi.mock('@/lib/socket', () => ({
   createKioskSocket: () => ({
@@ -115,8 +115,10 @@ describe('Kerangka dashboard Petugas Loket', () => {
   it('halaman Pendaftaran Pasien dapat mencari pasien berdasarkan No. RM', async () => {
     api.get.mockImplementation((url) => {
       if (url === '/auth/me') return Promise.resolve({ data: { success: true, data: petugas } })
-      if (url === '/poli') {
-        return Promise.resolve({ data: { success: true, data: [{ kode_poli: 'UMUM', poli: 'Poli Umum', aktifonline: 1 }] } })
+      // Pencarian hanya terbuka bila loket ini sedang melayani tiket (F45).
+      if (url === '/antrian?status=called') {
+        const a001 = { tiketreg: 'A001', kodebooking: 'K-A001', poli: 'UMUM', status_pendaftaran: 'called', loket: 1 }
+        return Promise.resolve({ data: { success: true, data: [a001] } })
       }
       if (url === '/pasien/000001') {
         return Promise.resolve({ data: { success: true, data: { norm: '000001', nama: 'Budi Santoso' } } })
@@ -131,6 +133,7 @@ describe('Kerangka dashboard Petugas Loket', () => {
     )
 
     const input = screen.getByPlaceholderText(/Masukkan No\. RM pasien/i)
+    await waitFor(() => expect(input.closest('fieldset').disabled).toBe(false))
     fireEvent.change(input, { target: { value: '000001' } })
     fireEvent.click(screen.getByText('Cari Pasien'))
 
@@ -378,11 +381,25 @@ describe('Aturan menu', () => {
 })
 
 describe('Tampilan Pendaftaran Pasien (Chat 6)', () => {
+  // Loket 01 sedang melayani A001 (Poli Umum); formulir hanya terbuka untuk tiket milik loket ini (F45).
+  const tiketA001 = {
+    tiketreg: 'A001',
+    kodebooking: '20261202A001',
+    tanggalberobat: '2026-12-02T00:00:00.000Z',
+    poli: 'UMUM',
+    poliRef: { kode_poli: 'UMUM', poli: 'Poli Umum', lokasi: 'Lantai 1' },
+    jenisantrian: 'BPJS',
+    status_pendaftaran: 'called',
+    loket: 1,
+    petugas: 'siti.loket1',
+  }
+
   function apiPendaftaran() {
     api.get.mockImplementation((url) => {
       if (url === '/auth/me') return Promise.resolve({ data: { success: true, data: petugas } })
-      if (url === '/poli') {
-        return Promise.resolve({ data: { success: true, data: [{ kode_poli: 'UMUM', poli: 'Poli Umum', aktifonline: 1 }] } })
+      if (url === '/antrian?status=called') return Promise.resolve({ data: { success: true, data: [tiketA001] } })
+      if (url === '/poli/UMUM/dokter-hari-ini') {
+        return Promise.resolve({ data: { success: true, data: { kode_poli: 'UMUM', dokter: [] } } })
       }
       return Promise.resolve({ data: { success: true, data: [] } })
     })
@@ -400,6 +417,7 @@ describe('Tampilan Pendaftaran Pasien (Chat 6)', () => {
   it('tidak menampilkan tulisan sistem luar (SEP, Bridging, VClaim, Dukcapil, SatuSehat, PCare)', async () => {
     const { container } = tampilkan()
     await waitFor(() => expect(screen.getByText(/Selamat bertugas|Pendaftaran Pasien & Validasi Berkas/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan Saja' }).disabled).toBe(false))
     for (const mode of ['Pasien Lama', 'Pasien Baru']) {
       fireEvent.click(screen.getByRole('tab', { name: new RegExp(mode) }))
       const teks = container.textContent
@@ -410,8 +428,9 @@ describe('Tampilan Pendaftaran Pasien (Chat 6)', () => {
     expect(screen.getByRole('button', { name: /Simpan & Cetak Bukti Pendaftaran/ })).toBeTruthy()
   })
 
-  it('tab Pasien Lama menampilkan kotak cari, tab Pasien Baru menampilkan formulir registrasi dengan No. RM otomatis', () => {
+  it('tab Pasien Lama menampilkan kotak cari, tab Pasien Baru menampilkan formulir registrasi dengan No. RM otomatis', async () => {
     tampilkan()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan Saja' }).disabled).toBe(false))
     const tabLama = screen.getByRole('tab', { name: /Pasien Lama/ })
     const tabBaru = screen.getByRole('tab', { name: /Pasien Baru/ })
     expect(tabLama.getAttribute('aria-selected')).toBe('true')
@@ -441,42 +460,22 @@ describe('Tampilan Pendaftaran Pasien (Chat 6)', () => {
     })
   })
 
-  it('Simpan & Cetak mencetak lembar Bukti Pendaftaran saja, setelah lembar itu tampil', async () => {
+  it('Simpan & Cetak dengan isian belum lengkap tidak mencetak apa pun', async () => {
     apiPendaftaran()
-    api.post.mockResolvedValue({ data: { success: true } })
-    const isiSaatCetak = []
-    const print = vi.spyOn(window, 'print').mockImplementation(() => {
-      const lembar = document.body.querySelector('[data-testid="bukti-pendaftaran"]')
-      isiSaatCetak.push({ teks: lembar?.textContent || '', diBody: lembar?.parentElement === document.body })
-    })
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
     render(
       <KerangkaDashboard role="petugas">
         <PendaftaranPasienPage />
       </KerangkaDashboard>
     )
-    await waitFor(() => expect(screen.getByRole('option', { name: /Poli Umum/ })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan Saja' }).disabled).toBe(false))
 
-    // Isian belum lengkap: tidak ada yang dicetak.
+    // Pasien Lama belum dicari: tidak dikirim dan tidak dicetak. Cetak dengan data lengkap: tests/pendaftaran.test.jsx.
     fireEvent.click(screen.getByRole('button', { name: /Simpan & Cetak Bukti Pendaftaran/ }))
-    expect(screen.getByRole('alert').textContent).toMatch(/wajib diisi/)
+    expect(screen.getByRole('alert').textContent).toMatch(/Cari pasien lama/)
     expect(print).not.toHaveBeenCalled()
-
-    fireEvent.change(screen.getByPlaceholderText('Nama lengkap sesuai KTP'), { target: { value: 'Budi Santoso' } })
-    fireEvent.change(screen.getByDisplayValue('-- Pilih Poliklinik --'), { target: { value: 'UMUM' } })
-    fireEvent.click(screen.getByRole('button', { name: /Simpan & Cetak Bukti Pendaftaran/ }))
-
-    await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
-    const [cetak] = isiSaatCetak
-    expect(cetak.diBody).toBe(true)
-    expect(cetak.teks).toMatch(/Bukti Pendaftaran Rawat Jalan/)
-    expect(cetak.teks).toMatch(/Budi Santoso/)
-    expect(cetak.teks).toMatch(/Poli Umum/)
-    expect(cetak.teks).toMatch(/Petugas: Siti Aminah/)
-    expect(cetak.teks).not.toMatch(/wajib diisi|\bSEP\b/)
-
-    // Setelah dialog cetak ditutup, lembar bukti dilepas lagi.
-    fireEvent(window, new Event('afterprint'))
-    await waitFor(() => expect(document.body.querySelector('[data-testid="bukti-pendaftaran"]')).toBeNull())
+    expect(api.put).not.toHaveBeenCalled()
+    expect(api.post).not.toHaveBeenCalled()
     print.mockRestore()
   })
 })

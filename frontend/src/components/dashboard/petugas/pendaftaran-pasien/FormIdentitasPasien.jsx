@@ -50,6 +50,38 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
           />
         </div>
 
+        {/* Jenis Kelamin (Keputusan 20 E) */}
+        <fieldset>
+          <legend className="mb-1.5 block text-xs font-bold text-slate-700">
+            Jenis Kelamin <span className="text-red-500">*</span>
+          </legend>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              ['L', 'Laki-laki'],
+              ['P', 'Perempuan'],
+            ].map(([nilai, teks]) => (
+              <label
+                key={nilai}
+                className={`flex cursor-pointer items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-2.5 text-sm font-bold transition ${
+                  form.jenisKelamin === nilai
+                    ? 'border-emerald-600 bg-emerald-50 text-slate-800'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="jenisKelamin"
+                  value={nilai}
+                  checked={form.jenisKelamin === nilai}
+                  onChange={() => onChange('jenisKelamin', nilai)}
+                  className="accent-[#0D631B]"
+                />
+                {teks}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-bold text-slate-700">
@@ -57,6 +89,7 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
             </label>
             <input
               type="text"
+              inputMode="numeric"
               maxLength={16}
               value={form.nik}
               onChange={(e) => onChange('nik', e.target.value)}
@@ -66,9 +99,13 @@ export default function FormIdentitasPasien({ form, todayIso, onChange, mode = '
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold text-slate-700">No. Kartu BPJS / Asuransi</label>
+            <label className="mb-1.5 block text-xs font-bold text-slate-700">
+              No. Kartu BPJS (13 Digit){form.jenisPenjamin === 'BPJS' && <span className="text-red-500"> *</span>}
+            </label>
             <input
               type="text"
+              inputMode="numeric"
+              maxLength={13}
               value={form.noBpjs}
               onChange={(e) => onChange('noBpjs', e.target.value)}
               placeholder="0001234567891"

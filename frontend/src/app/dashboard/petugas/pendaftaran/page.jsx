@@ -9,28 +9,47 @@ import FormIdentitasPasien from '@/components/dashboard/petugas/pendaftaran-pasi
 import CariPasien from '@/components/dashboard/petugas/pendaftaran-pasien/CariPasien'
 import TombolSimpanPendaftaran from '@/components/dashboard/petugas/pendaftaran-pasien/TombolSimpanPendaftaran'
 import api, { sesiBerakhir } from '@/lib/api'
+import { gabungAntrian } from '@/lib/antrian-loket'
 import { susunBuktiPendaftaran } from '@/lib/bukti-pendaftaran'
+import { isianPendaftaran, kunciTiket, penjaminDariTiket, pesanKesalahan, tiketDilayaniLoket } from '@/lib/pendaftaran'
+import { createKioskSocket, gabungRuang } from '@/lib/socket'
 import { useCetakLembar } from '@/lib/useCetakLembar'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 function getTodayIso() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
 }
 
-function createInitialForm(todayIso = '') {
+// Isian awal untuk tiket yang sedang dilayani: poli, penjamin, dan tanggal berobat mengikuti tiket (Keputusan 20 B–D).
+function createInitialForm(tiket = null) {
   return {
     norm: '',
     nama: '',
     nik: '',
     noBpjs: '',
     tanggalLahir: '',
+    jenisKelamin: '',
     telepon: '',
     alamat: '',
-    jenisPenjamin: 'BPJS',
-    poli: '',
+    jenisPenjamin: penjaminDariTiket(tiket),
+    poli: tiket?.poli || '',
     dokter: '',
-    tanggalBerobat: todayIso,
+    tanggalBerobat: String(tiket?.tanggalberobat || '').slice(0, 10),
     keterangan: '',
+  }
+}
+
+// Isian pasien dari data Backend (cari Pasien Lama).
+function isianDariPasien(pasien) {
+  return {
+    norm: pasien.norm || '',
+    nama: pasien.nama || '',
+    nik: pasien.nik || '',
+    noBpjs: pasien.no_bpjs || '',
+    tanggalLahir: pasien.tgllahir || '',
+    jenisKelamin: pasien.jenis_kelamin || '',
+    telepon: pasien.telp || '',
+    alamat: pasien.alamat || '',
   }
 }
 
@@ -41,59 +60,134 @@ export default function PendaftaranPasienPage() {
   const [searching, setSearching] = useState(false)
   const [foundPatient, setFoundPatient] = useState(null)
   const [lookupError, setLookupError] = useState('')
-  const [polies, setPolies] = useState([])
-  const [activeTicket, setActiveTicket] = useState(null)
-  const [form, setForm] = useState(() => createInitialForm(''))
+  const [antrianDipanggil, setAntrianDipanggil] = useState([])
+  const [memuatTiket, setMemuatTiket] = useState(true)
+  const [galatTiket, setGalatTiket] = useState(false)
+  const [dokter, setDokter] = useState({ poli: null, status: 'kosong', data: [] })
+  const [form, setForm] = useState(() => createInitialForm())
+  const [kunciTerakhir, setKunciTerakhir] = useState(null)
   const [todayIso, setTodayIso] = useState('')
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  // Kunci simpan langsung saat tombol ditekan: klik ganda yang cepat tidak mengirim permintaan kedua.
+  const simpanBerjalan = useRef(false)
   // Bukti dicetak setelah lembarnya tampil, bukan di tengah proses simpan (lihat useCetakLembar).
   const { lembar: bukti, cetak: setBukti } = useCetakLembar()
 
   useEffect(() => {
-    const id = setTimeout(() => {
-      const today = getTodayIso()
-      setTodayIso(today)
-      setForm((prev) => (prev.tanggalBerobat ? prev : { ...prev, tanggalBerobat: today }))
-    }, 0)
+    const id = setTimeout(() => setTodayIso(getTodayIso()), 0)
     return () => clearTimeout(id)
   }, [])
 
-  useEffect(() => {
-    let active = true
-    ;(async () => {
-      try {
-        const [poliRes, antrianRes] = await Promise.all([
-          api.get('/poli'),
-          api.get('/antrian?status=called').catch(() => ({ data: { data: [] } })),
-        ])
-        if (!active) return
-
-        const poliData = poliRes.data?.data || []
-        setPolies(Array.isArray(poliData) ? poliData : [])
-
-        const calledRows = antrianRes.data?.data || []
-        const current = Array.isArray(calledRows) ? calledRows[0] || null : null
-        setActiveTicket(current)
-        if (current?.poli) {
-          setForm((prev) => ({
-            ...prev,
-            poli: prev.poli || current.poli,
-            jenisPenjamin: (current.jenisantrian || 'BPJS').toLowerCase() === 'bpjs' ? 'BPJS' : 'Umum',
-          }))
-        }
-      } catch (err) {
-        // Sesi berakhir: halaman sedang dialihkan ke login, tidak perlu ditulis sebagai error.
-        if (!sesiBerakhir(err)) console.error('Gagal memuat data awal pendaftaran:', err)
+  // Tiket berstatus dipanggil semua loket hari ini; yang dipakai hanya milik loket ini (F45).
+  const muatTiket = useCallback(async () => {
+    try {
+      const res = await api.get('/antrian?status=called')
+      setAntrianDipanggil(Array.isArray(res.data?.data) ? res.data.data : [])
+      setGalatTiket(false)
+    } catch (err) {
+      // Sesi berakhir: halaman sedang dialihkan ke login, tidak perlu ditulis sebagai error.
+      if (!sesiBerakhir(err)) {
+        console.error('Gagal memuat tiket yang sedang dilayani:', err)
+        setGalatTiket(true)
       }
-    })()
-
-    return () => {
-      active = false
+    } finally {
+      setMemuatTiket(false)
     }
   }, [])
 
+  const activeTicket = useMemo(() => tiketDilayaniLoket(antrianDipanggil, user), [antrianDipanggil, user])
+  const kunci = kunciTiket(activeTicket)
+  const poliTiket = activeTicket?.poli || null
+
+  // Tiket berganti (atau selesai dilayani): formulir dikosongkan untuk pasien berikutnya.
+  // Pesan terakhir (misalnya "tiket sudah selesai") tetap terlihat sampai ada pasien baru yang dilayani.
+  if (kunci !== kunciTerakhir) {
+    setKunciTerakhir(kunci)
+    setForm(createInitialForm(activeTicket))
+    setMode('lama')
+    setNormQuery('')
+    setFoundPatient(null)
+    setLookupError('')
+    if (kunci) setFeedback(null)
+  }
+
+  // Dokter poli tiket ini yang praktik hari ini. `poli` dicatat agar hasil poli lama tidak dipakai untuk tiket baru.
+  const muatDokter = useCallback(async (kodePoli) => {
+    if (!kodePoli) return
+    try {
+      const res = await api.get(`/poli/${encodeURIComponent(kodePoli)}/dokter-hari-ini`)
+      const data = Array.isArray(res.data?.data?.dokter) ? res.data.data.dokter : []
+      setDokter({ poli: kodePoli, status: 'siap', data })
+    } catch (err) {
+      if (!sesiBerakhir(err)) setDokter({ poli: kodePoli, status: 'gagal', data: [] })
+    }
+  }, [])
+
+  useEffect(() => {
+    ;(async () => {
+      await muatDokter(poliTiket)
+    })()
+  }, [poliTiket, muatDokter])
+
+  const daftarDokter = useMemo(() => {
+    if (!poliTiket) return { status: 'kosong', data: [] }
+    if (dokter.poli !== poliTiket) return { status: 'memuat', data: [] }
+    return dokter
+  }, [dokter, poliTiket])
+
+  // Halaman bisa disembunyikan Next.js (<Activity>) lalu tampil lagi: isian tetap, pesan lama tidak ikut muncul.
+  useLayoutEffect(
+    () => () => {
+      setFeedback(null)
+      setSaving(false)
+      simpanBerjalan.current = false
+    },
+    []
+  )
+
+  // Socket.io: tiket dipanggil/selesai di Panel Loket (perangkat mana pun) langsung terlihat di sini.
+  // Setelah koneksi putus lalu tersambung lagi, tiket dan jadwal dokter dimuat ulang.
+  const poliRef = useRef(poliTiket)
+  useEffect(() => {
+    poliRef.current = poliTiket
+  }, [poliTiket])
+
+  useEffect(() => {
+    let active = true
+    let timer = null
+    ;(async () => {
+      if (active) await muatTiket()
+    })()
+    const muatUlangNanti = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => active && muatTiket(), 400)
+    }
+
+    const socket = createKioskSocket()
+    const lepasRuang = gabungRuang(socket, null, () => {
+      if (!active) return
+      muatTiket()
+      muatDokter(poliRef.current)
+    })
+    const handleQueueUpdate = ({ queue }) => {
+      if (!queue?.tiketreg) return
+      setAntrianDipanggil((prev) => gabungAntrian(prev, queue))
+      muatUlangNanti()
+    }
+    socket.on('queue:update', handleQueueUpdate)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+      lepasRuang()
+      socket.off('queue:update', handleQueueUpdate)
+      socket.disconnect()
+    }
+  }, [muatTiket, muatDokter])
+
   const loketLabel = formatLoket(user?.loket) || 'Loket 01'
+  const terkunci = !activeTicket
 
   const handleFieldChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -101,7 +195,7 @@ export default function PendaftaranPasienPage() {
 
   const handleSearchPatient = async () => {
     const trimmed = normQuery.trim()
-    if (!trimmed) return
+    if (!trimmed || terkunci) return
 
     setSearching(true)
     setLookupError('')
@@ -112,21 +206,19 @@ export default function PendaftaranPasienPage() {
       const pasien = res.data?.data
       if (pasien) {
         setFoundPatient(pasien)
-        setForm((prev) => ({
-          ...prev,
-          norm: pasien.norm || trimmed,
-          nama: pasien.nama || prev.nama,
-        }))
+        setForm((prev) => ({ ...prev, ...isianDariPasien(pasien) }))
       }
     } catch (err) {
-      setLookupError(err?.response?.data?.message || 'Pasien tidak ditemukan berdasarkan nomor rekam medis.')
+      if (!sesiBerakhir(err)) {
+        setLookupError(err?.response?.data?.message || 'Pasien tidak ditemukan berdasarkan nomor rekam medis.')
+      }
     } finally {
       setSearching(false)
     }
   }
 
   const handleReset = () => {
-    setForm(createInitialForm(todayIso))
+    setForm(createInitialForm(activeTicket))
     setFoundPatient(null)
     setLookupError('')
     setNormQuery('')
@@ -134,101 +226,133 @@ export default function PendaftaranPasienPage() {
   }
 
   const handleSubmit = async (shouldPrint) => {
+    if (simpanBerjalan.current) return
     setFeedback(null)
-    if (!form.nama.trim() || !form.poli) {
-      setFeedback({
-        type: 'error',
-        message: 'Nama Lengkap Pasien dan Poliklinik Tujuan wajib diisi terlebih dahulu.',
-      })
+    if (!activeTicket) {
+      setFeedback({ type: 'error', message: 'Belum ada pasien yang sedang dilayani loket ini. Panggil nomor di Panel Loket.' })
+      return
+    }
+    if (mode === 'lama' && !form.norm) {
+      setFeedback({ type: 'error', message: 'Cari pasien lama dengan No. Rekam Medis terlebih dahulu, atau pilih Pasien Baru.' })
       return
     }
 
+    simpanBerjalan.current = true
     setSaving(true)
+    const tiket = activeTicket
     try {
-      if (!activeTicket) {
-        await api.post('/antrian', {
-          poli: form.poli,
-          norm: form.norm || null,
-          jenisantrian: form.jenisPenjamin,
-        })
-      }
-
+      const res = await api.put(
+        `/antrian/${encodeURIComponent(tiket.tiketreg)}/pendaftaran`,
+        isianPendaftaran(form, mode)
+      )
+      const hasil = res.data?.data || {}
+      const norm = hasil.pasien?.norm || form.norm
+      const namaDokter = hasil.dokterRef?.namadokter || ''
+      setForm((prev) => ({ ...prev, norm }))
+      setAntrianDipanggil((prev) => gabungAntrian(prev, hasil))
       setFeedback({
         type: 'success',
-        message: shouldPrint
-          ? 'Data pendaftaran tersimpan dan bukti pendaftaran siap dicetak.'
-          : 'Data pendaftaran pasien berhasil disimpan.',
+        message: `${hasil.pasien_baru ? 'Pasien baru terdaftar' : 'Data pendaftaran tersimpan'} dengan No. RM ${norm} untuk tiket ${tiket.tiketreg}.`,
       })
 
       if (shouldPrint) {
         setBukti(
           susunBuktiPendaftaran({
-            form,
-            poli: polies.find((p) => p.kode_poli === form.poli),
-            tiket: activeTicket,
+            form: { ...form, norm, dokter: namaDokter },
+            poli: hasil.poliRef || tiket.poliRef,
+            tiket: { ...tiket, ...hasil },
             loket: loketLabel,
             petugas: user?.namalengkap,
-            pasienBaru: mode === 'baru',
+            pasienBaru: Boolean(hasil.pasien_baru),
             tanggalHariIni: todayIso,
           })
         )
       }
     } catch (err) {
-      setFeedback({
-        type: 'error',
-        message: err?.response?.data?.message || 'Gagal menyimpan pendaftaran pasien.',
-      })
+      if (!sesiBerakhir(err)) {
+        const { pesan, rincian } = pesanKesalahan(err)
+        setFeedback({ type: 'error', message: pesan, rincian })
+        // Status tiket atau kehadiran dokter mungkin berubah: muat ulang agar tampilan sesuai Backend.
+        if (err?.response?.status === 409) {
+          muatTiket()
+          muatDokter(tiket.poli)
+        }
+      }
     } finally {
+      simpanBerjalan.current = false
       setSaving(false)
     }
   }
 
-
   return (
     <section className="space-y-5">
-      <InfoTiketDilayani activeTicket={activeTicket} loketLabel={loketLabel} />
-
-      <CariPasien
-        mode={mode}
-        onModeChange={(nextMode) => {
-          setMode(nextMode)
-          setLookupError('')
-          if (nextMode === 'baru') setFoundPatient(null)
-        }}
-        normQuery={normQuery}
-        onNormQueryChange={setNormQuery}
-        onSearch={handleSearchPatient}
-        searching={searching}
-        foundPatient={foundPatient}
-        lookupError={lookupError}
+      <InfoTiketDilayani
+        activeTicket={activeTicket}
+        loketLabel={loketLabel}
+        memuat={memuatTiket}
+        gagal={galatTiket}
+        onMuatUlang={muatTiket}
       />
 
       {feedback && (
         <div
           role={feedback.type === 'error' ? 'alert' : 'status'}
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-bold ${
+          className={`flex items-start justify-between rounded-xl border px-4 py-3 text-xs font-bold ${
             feedback.type === 'error'
               ? 'border-red-200 bg-red-50 text-red-700'
               : 'border-emerald-200 bg-emerald-50 text-[#0D631B]'
           }`}
         >
-          <span>{feedback.message}</span>
+          <div>
+            <p>{feedback.message}</p>
+            {feedback.rincian?.length > 0 && (
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4 font-semibold">
+                {feedback.rincian.map((teks) => (
+                  <li key={teks}>{teks}</li>
+                ))}
+              </ul>
+            )}
+          </div>
           <button type="button" onClick={() => setFeedback(null)} className="ml-4 opacity-75 hover:opacity-100">
             Tutup
           </button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <FormIdentitasPasien form={form} todayIso={todayIso} onChange={handleFieldChange} mode={mode} />
-        <FormPoliDokter form={form} polies={polies} onChange={handleFieldChange} />
-      </div>
+      {/* Tanpa tiket yang sedang dilayani, seluruh isian terkunci: data pendaftaran selalu milik satu tiket. */}
+      <fieldset disabled={terkunci} aria-disabled={terkunci} className={`min-w-0 space-y-5 ${terkunci ? 'opacity-60' : ''}`}>
+        <CariPasien
+          mode={mode}
+          onModeChange={(nextMode) => {
+            setMode(nextMode)
+            setLookupError('')
+            if (nextMode === 'baru') setFoundPatient(null)
+          }}
+          normQuery={normQuery}
+          onNormQueryChange={setNormQuery}
+          onSearch={handleSearchPatient}
+          searching={searching}
+          foundPatient={foundPatient}
+          lookupError={lookupError}
+        />
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <FormIdentitasPasien form={form} todayIso={todayIso} onChange={handleFieldChange} mode={mode} />
+          <FormPoliDokter
+            form={form}
+            namaPoli={activeTicket?.poliRef?.poli || activeTicket?.poli}
+            daftarDokter={daftarDokter}
+            onChange={handleFieldChange}
+          />
+        </div>
+      </fieldset>
 
       <TombolSimpanPendaftaran
         activeTicket={activeTicket}
         loketLabel={loketLabel}
         petugasName={user?.namalengkap}
         saving={saving}
+        terkunci={terkunci}
         onReset={handleReset}
         onSaveOnly={() => handleSubmit(false)}
         onSaveAndPrint={() => handleSubmit(true)}

@@ -1,6 +1,18 @@
 'use client'
 
-export default function FormPoliDokter({ form, polies, onChange }) {
+import { formatTanggalIndonesia } from '@/lib/bukti-pendaftaran'
+import { labelDokter } from '@/lib/pendaftaran'
+
+function keteranganDokter({ status, data }) {
+  if (status === 'memuat') return 'Memuat jadwal dokter hari ini…'
+  if (status === 'gagal') return 'Jadwal dokter tidak dapat dimuat. Pasien tetap bisa didaftarkan ke dokter jaga poliklinik.'
+  if (status !== 'siap') return ''
+  if (!data?.length) return 'Tidak ada jadwal dokter poli ini hari ini; pasien dilayani dokter jaga poliklinik.'
+  const tidakHadir = data.filter((d) => !d.hadir).length
+  return tidakHadir ? `${tidakHadir} dokter ditandai tidak hadir hari ini dan tidak bisa dipilih.` : ''
+}
+
+export default function FormPoliDokter({ form, namaPoli, daftarDokter = { status: 'kosong', data: [] }, onChange }) {
   return (
     <div className="kotak-timbul rounded-3xl p-6">
       <div className="mb-5 flex items-center justify-between">
@@ -62,48 +74,58 @@ export default function FormPoliDokter({ form, polies, onChange }) {
           </div>
         </div>
 
-        {/* Poliklinik Tujuan */}
+        {/* Poliklinik Tujuan: mengikuti tiket Kiosk (Keputusan 20 B). Poli salah = pasien mengambil nomor baru. */}
         <div>
-          <label className="mb-1.5 block text-xs font-bold text-slate-700">
-            Poliklinik Tujuan <span className="text-red-500">*</span>
+          <label htmlFor="poli-tujuan" className="mb-1.5 block text-xs font-bold text-slate-700">
+            Poliklinik Tujuan
+          </label>
+          <input
+            id="poli-tujuan"
+            type="text"
+            readOnly
+            value={namaPoli || '-'}
+            className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-bold text-slate-700"
+          />
+          <p className="mt-1 text-xs font-medium text-slate-500">
+            Sesuai tiket dari Kiosk. Bila poli tidak sesuai, pasien mengambil nomor antrian baru.
+          </p>
+        </div>
+
+        {/* Dokter Pemeriksa: dokter poli ini yang praktik hari ini (jadwal dari database) */}
+        <div>
+          <label htmlFor="dokter-pemeriksa" className="mb-1.5 block text-xs font-bold text-slate-700">
+            Dokter Pemeriksa & Jam Praktik
           </label>
           <select
-            value={form.poli}
-            onChange={(e) => onChange('poli', e.target.value)}
-            className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
+            id="dokter-pemeriksa"
+            value={form.dokter}
+            onChange={(e) => onChange('dokter', e.target.value)}
+            disabled={daftarDokter.status !== 'siap'}
+            className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600 disabled:bg-slate-100 disabled:text-slate-500"
           >
-            <option value="">-- Pilih Poliklinik --</option>
-            {polies.map((p) => (
-              <option key={p.kode_poli} value={p.kode_poli}>
-                {p.poli} {p.aktifonline ? '(Buka)' : '(Tutup)'}
+            <option value="">Dokter jaga poliklinik</option>
+            {(daftarDokter.data || []).map((d) => (
+              <option key={d.kodedokter} value={d.kodedokter} disabled={!d.hadir}>
+                {labelDokter(d)}
               </option>
             ))}
           </select>
+          <p data-testid="info-dokter" className="mt-1 text-xs font-medium text-slate-500">
+            {keteranganDokter(daftarDokter)}
+          </p>
         </div>
 
-        {/* Dokter Pemeriksa */}
+        {/* Tanggal Berobat: hari ini (Keputusan 20 D) */}
         <div>
-          <label className="mb-1.5 block text-xs font-bold text-slate-700">Dokter Pemeriksa & Sesi Praktek</label>
-          <select
-            value={form.dokter}
-            onChange={(e) => onChange('dokter', e.target.value)}
-            className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
-          >
-            <option value="">Dokter Jaga Poliklinik (Otomatis)</option>
-            <option value="dr. Farhan, Sp.PD — Praktek: 08:00">dr. Farhan, Sp.PD — Praktek: 08:00</option>
-            <option value="dr. Hendra, Sp.A — Praktek: 08:30">dr. Hendra, Sp.A — Praktek: 08:30</option>
-            <option value="drg. Anindya K. — Praktek: 09:00">drg. Anindya K. — Praktek: 09:00</option>
-          </select>
-        </div>
-
-        {/* Tanggal Berobat */}
-        <div>
-          <label className="mb-1.5 block text-xs font-bold text-slate-700">Tanggal Berobat / Jadwal Layanan</label>
+          <label htmlFor="tanggal-berobat" className="mb-1.5 block text-xs font-bold text-slate-700">
+            Tanggal Berobat
+          </label>
           <input
-            type="date"
-            value={form.tanggalBerobat}
-            onChange={(e) => onChange('tanggalBerobat', e.target.value)}
-            className="w-full rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-inner outline-none focus:border-emerald-600"
+            id="tanggal-berobat"
+            type="text"
+            readOnly
+            value={formatTanggalIndonesia(form.tanggalBerobat)}
+            className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-bold text-slate-700"
           />
         </div>
 
@@ -114,6 +136,7 @@ export default function FormPoliDokter({ form, polies, onChange }) {
           </label>
           <textarea
             rows={3}
+            maxLength={255}
             value={form.keterangan}
             onChange={(e) => onChange('keterangan', e.target.value)}
             placeholder="Catatan keluhan awal atau nomor rujukan Faskes 1..."
