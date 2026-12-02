@@ -104,6 +104,8 @@ describe('Panel Loket: antrean bersama semua poli', () => {
     bukaPanel()
     await waitFor(() => expect(within(kartuDilayani()).getByText('B-001')).toBeTruthy())
     expect(screen.getByText('SEDANG DILAYANI')).toBeTruthy()
+    // Baris "Speaker Central" dihapus (2 Des 2026): tidak dipakai petugas dan mengganggu tampilan.
+    expect(document.body.textContent).not.toMatch(/Speaker Central|Lobby Utama/)
   })
 
   it('Panggil Berikutnya tidak mengirim poli: Backend memilih tiket paling awal dari semua poli', async () => {

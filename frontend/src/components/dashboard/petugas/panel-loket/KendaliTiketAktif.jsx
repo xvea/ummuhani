@@ -110,12 +110,6 @@ export default function KendaliTiketAktif({
         </div>
       </div>
 
-      {/* Speaker Bar */}
-      <div className="mt-3 flex items-center justify-between rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-sm font-bold text-sky-800">
-        <span>Speaker Central: Ruang Tunggu Lobby Utama</span>
-        <span className="h-2 w-2 rounded-full bg-sky-500" />
-      </div>
-
       {/* Action Buttons */}
       <div className="mt-4 grid grid-cols-2 gap-3">
         <button
