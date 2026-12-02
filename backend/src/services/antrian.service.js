@@ -3,6 +3,7 @@ import { AppError } from '../utils/http.js';
 import { dateFromQuery, todayDate, jakartaDateString, prismaDate } from '../utils/date.js';
 import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueStatus, normalizeJenisAntrian, dataAntrianPublik, aturanLewati } from '../utils/aturan-antrian.js';
 import { catatTask, TASK } from './task-antrian.service.js';
+import { dokterHadir } from '../utils/kehadiran-dokter.js';
 import { jadwalHariIni, kuotaPoli } from './kiosk.service.js';
 
 export { QUEUE_STATUS, makeTicket };
@@ -65,7 +66,7 @@ export async function createQueue({ poliCode, norm = null, dokter = null, jenisa
   if (dokter) {
     const doctor = await prisma.dokter.findUnique({ where: { kodedokter: dokter } });
     if (!doctor) throw new AppError(404, 'Dokter tidak ditemukan');
-    if (doctor.aktif !== 1) throw new AppError(409, 'Dokter sedang tidak aktif');
+    if (!dokterHadir(doctor)) throw new AppError(409, 'Dokter tidak hadir hari ini');
   }
 
   const tanggalLokal = jakartaDateString();

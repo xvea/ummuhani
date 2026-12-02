@@ -6,6 +6,8 @@ import poliRoutes from './routes/poli.routes.js';
 import adminPoliRoutes from './routes/admin-poli.routes.js';
 import adminUsersRoutes from './routes/admin-users.routes.js';
 import adminRekapRoutes from './routes/admin-rekap.routes.js';
+import adminDokterRoutes from './routes/admin-dokter.routes.js';
+import dokterRoutes from './routes/dokter.routes.js';
 import antrianRoutes from './routes/antrian.routes.js';
 import kioskRoutes from './routes/kiosk.routes.js';
 import pasienRoutes from './routes/pasien.routes.js';
@@ -42,6 +44,8 @@ export function createApp() {
   app.use('/api/admin/poli', adminPoliRoutes);
   app.use('/api/admin/users', adminUsersRoutes);
   app.use('/api/admin/rekap', adminRekapRoutes);
+  app.use('/api/admin/dokter', adminDokterRoutes);
+  app.use('/api/dokter', dokterRoutes);
   app.use('/api/antrian', antrianRoutes);
   app.use('/api/kiosk', kioskRoutes);
   app.use('/api/pasien', pasienRoutes);

@@ -95,8 +95,9 @@ export class SocketManager {
     this.io.to(['room:display', ...(queue.poli ? [`poli:${queue.poli}`] : [])]).emit('queue:tts', payload);
   }
 
-  broadcastPoliUpdate({ actionType, poli }) {
-    const payload = { actionType, poli };
+  // Perubahan poli, jadwal, atau kehadiran dokter (data umum). `dokter` hanya kode + tanda hadir, tanpa data pasien.
+  broadcastPoliUpdate({ actionType, poli, dokter }) {
+    const payload = { actionType, poli, ...(dokter ? { dokter } : {}) };
     this.io.to(['room:global', 'room:kiosk']).emit('poli:update', payload);
     this.io.emit('poli:status', payload);
   }

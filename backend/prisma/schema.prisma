@@ -63,12 +63,14 @@ model Pasien {
 }
 
 model Dokter {
-  kodedokter   String  @id @db.VarChar(50)
-  namadokter   String  @db.VarChar(40)
-  spesialisasi String? @db.VarChar(30)
-  // 1 = hadir, 0 = tidak hadir
-  aktif        Int     @db.TinyInt
-  kode_poli    String? @db.VarChar(20)
+  kodedokter          String    @id @db.VarChar(50)
+  namadokter          String    @db.VarChar(40)
+  spesialisasi        String?   @db.VarChar(30)
+  // 1 = aktif, 0 = nonaktif (diatur Admin)
+  aktif               Int       @db.TinyInt
+  kode_poli           String?   @db.VarChar(20)
+  // Tanggal dokter ditandai tidak hadir oleh petugas loket; hanya berlaku untuk tanggal itu
+  tidak_hadir_tanggal DateTime? @db.Date
 
   poliRef     Poli?          @relation(fields: [kode_poli], references: [kode_poli], onUpdate: Cascade, onDelete: SetNull)
   jadwal      JadwalDokter[]

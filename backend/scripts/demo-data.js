@@ -27,7 +27,7 @@ export const DEMO_DOKTER = [
     jadwal: { hari: SENIN_JUMAT, jam_mulai: '08:00', jam_selesai: '12:00', kuota: 30 } },
   { kodedokter: 'DOK-005', namadokter: 'dr. Hendra, Sp.M', spesialisasi: 'Spesialis Mata', kode_poli: 'MATA', aktif: 1,
     jadwal: { hari: [1, 4], jam_mulai: '14:00', jam_selesai: '17:00', kuota: 20 } },
-  // Contoh dokter Tidak Hadir (Figma: sedang operasi cito).
+  // Contoh dokter nonaktif (diatur Admin): tampil di Jadwal Dokter tanpa sakelar hadir.
   { kodedokter: 'DOK-006', namadokter: 'dr. Bambang, Sp.B', spesialisasi: 'Spesialis Bedah', kode_poli: 'BEDAH', aktif: 0,
     jadwal: { hari: [4, 5], jam_mulai: '08:00', jam_selesai: '15:00', kuota: 20 } }
 ];
@@ -84,7 +84,8 @@ export async function seedDemoPoli(prisma) {
 export async function seedDemoDokter(prisma) {
   await prisma.$transaction(async (tx) => {
     for (const { jadwal, kodedokter, ...data } of DEMO_DOKTER) {
-      await tx.dokter.upsert({ where: { kodedokter }, update: data, create: { kodedokter, ...data } });
+      // Seed ulang mengembalikan tanda tidak hadir harian.
+      await tx.dokter.upsert({ where: { kodedokter }, update: { ...data, tidak_hadir_tanggal: null }, create: { kodedokter, ...data } });
       await tx.jadwalDokter.deleteMany({ where: { kodedokter } });
       await tx.jadwalDokter.createMany({
         data: jadwal.hari.map((hari) => ({

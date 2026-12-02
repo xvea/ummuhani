@@ -1,19 +1,20 @@
 import { prisma } from '../config/prisma.js';
 import { todayDate, jakartaDateString, jakartaTimeString, jakartaWeekday } from '../utils/date.js';
 import { QUEUE_STATUS, comparePoliForKiosk, kuotaHariIni } from '../utils/aturan-antrian.js';
+import { dokterHadir } from '../utils/kehadiran-dokter.js';
 
 // Jadwal praktik hari ini beserta dokternya. `db` bisa prisma atau transaksi (tx).
 export function jadwalHariIni(db, kodePoli = null, hari = jakartaWeekday()) {
   return db.jadwalDokter.findMany({
     where: { hari, dokter: kodePoli ? { kode_poli: kodePoli } : { kode_poli: { not: null } } },
-    include: { dokter: { select: { kodedokter: true, namadokter: true, spesialisasi: true, aktif: true, kode_poli: true } } },
+    include: { dokter: { select: { kodedokter: true, namadokter: true, spesialisasi: true, aktif: true, kode_poli: true, tidak_hadir_tanggal: true } } },
     orderBy: [{ jam_mulai: 'asc' }, { kodedokter: 'asc' }]
   });
 }
 
 // Kuota poli hari ini: hanya jadwal dokter yang hadir yang dihitung.
 export function kuotaPoli(poli, jadwalPoli) {
-  return kuotaHariIni(poli.kuota, jadwalPoli.filter((jadwal) => jadwal.dokter.aktif === 1));
+  return kuotaHariIni(poli.kuota, jadwalPoli.filter((jadwal) => dokterHadir(jadwal.dokter)));
 }
 
 // Data untuk layar Kiosk 1 dan 2 (publik, tanpa data pasien):
@@ -59,7 +60,7 @@ export async function getKioskState() {
         kodedokter: row.dokter.kodedokter,
         namadokter: row.dokter.namadokter,
         spesialisasi: row.dokter.spesialisasi,
-        hadir: row.dokter.aktif === 1,
+        hadir: dokterHadir(row.dokter),
         jam_mulai: row.jam_mulai,
         jam_selesai: row.jam_selesai
       })),
