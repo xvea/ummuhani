@@ -13,7 +13,9 @@ export async function login(req, res) {
   const result = await service.login(req.body.login.trim(), req.body.password, grupuser);
   const maxAge = Math.max(0, new Date(result.expiresAt).getTime() - Date.now());
   res.cookie(env.cookieName, result.token, { ...cookieOptions(), maxAge });
-  return ok(res, result);
+  // Token hanya dikirim lewat cookie HttpOnly; isi respons tidak memuatnya agar tidak terbaca skrip di halaman.
+  const { token: _token, ...tanpaToken } = result;
+  return ok(res, tanpaToken);
 }
 
 export async function logout(req, res) {

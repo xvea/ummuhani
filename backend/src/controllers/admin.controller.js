@@ -1,6 +1,6 @@
 import * as poli from './poli.controller.js';
 import * as auth from './auth.controller.js';
-import * as report from './report.controller.js';
+import * as report from './rekap.controller.js';
 
 // AdminController facade is kept separate from AuthController/PoliController
 // so the route surface follows the Class Diagram terminology in the backlog.
@@ -11,6 +11,8 @@ export class AdminController {
   static updatePoli(req, res) { return poli.update(req, res); }
   static setPoliStatus(req, res) { return poli.setStatus(req, res); }
   static deletePoli(req, res) { return poli.remove(req, res); }
+  static setSemuaStatusPoli(req, res) { return poli.setSemuaStatus(req, res); }
+  static aturUrutanPoli(req, res) { return poli.aturUrutan(req, res); }
   static listUsers(req, res) { return auth.listStaff(req, res); }
   static kelolaUser(req, res) { return auth.listStaff(req, res); }
   static createUser(req, res) { return auth.createStaff(req, res); }

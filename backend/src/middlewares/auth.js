@@ -2,7 +2,7 @@ import { env } from '../config/env.js';
 import { AppError } from '../utils/http.js';
 import { validasiToken } from '../services/auth.service.js';
 
-function cookieToken(header, cookieName) {
+export function cookieToken(header, cookieName = env.cookieName) {
   if (!header) return null;
   for (const item of header.split(';')) {
     const index = item.indexOf('=');

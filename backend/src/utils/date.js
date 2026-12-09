@@ -24,6 +24,17 @@ export function todayDate() {
   return prismaDate(jakartaDateString());
 }
 
+// Hari operasional WIB untuk jadwal dokter: 1 = Senin ... 7 = Minggu.
+export function jakartaWeekday(date = new Date()) {
+  const day = prismaDate(jakartaDateString(date)).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
+// Jam WIB format HH:MM, sama dengan format jadwal dokter.
+export function jakartaTimeString(date = new Date()) {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+}
+
 export function dateFromQuery(value) {
   return value ? prismaDate(String(value)) : todayDate();
 }
