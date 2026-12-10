@@ -85,7 +85,7 @@ const STAFF_SELECT = {
   terakhir_login: true
 };
 
-// Daftar akun untuk Manajemen Pegawai: petugas loket (dikelola Admin, FR-07) dan akun Admin (hanya ditampilkan).
+// Daftar akun untuk Manajemen Pegawai: petugas loket (FR-07) dan Administrator, keduanya dikelola Admin.
 // `jumlah_layanan` = jumlah antrian yang pernah dilayani (akun dengan riwayat tidak bisa dihapus).
 export async function listStaff() {
   const [users, layanan] = await Promise.all([
@@ -148,15 +148,44 @@ function parseOptionalAktif(value) {
   return value === true || value === 1 ? 1 : 0;
 }
 
+const PERAN_AKUN = ['petugas', 'admin'];
+
+function parsePeran(value) {
+  if (value === undefined || value === null || value === '') return 'petugas';
+  if (!PERAN_AKUN.includes(value)) throw new AppError(400, 'Peran akun harus petugas atau admin', { field: 'grupuser' });
+  return value;
+}
+
+// Administrator tidak melayani loket, jadi tidak punya nomor loket atau poli penugasan.
+function tolakIsianLoketAdmin(data) {
+  if (data.loket !== undefined && data.loket !== null && data.loket !== '') {
+    throw new AppError(400, 'Administrator tidak memakai nomor loket', { field: 'loket' });
+  }
+  if (data.poli !== undefined && data.poli !== null && String(data.poli).trim() !== '') {
+    throw new AppError(400, 'Administrator tidak memakai poli penugasan', { field: 'poli' });
+  }
+}
+
+// Minimal satu Administrator aktif harus tersisa. Baris akun Admin aktif dikunci agar dua Admin yang saling
+// menonaktifkan/menghapus pada saat bersamaan tidak membuat sistem tanpa Admin.
+async function pastikanAdminTersisa(tx, loginTarget) {
+  const aktif = await tx.$queryRaw`SELECT login FROM User WHERE grupuser = 'admin' AND aktif = 1 FOR UPDATE`;
+  if (!aktif.some((row) => row.login !== loginTarget)) {
+    throw new AppError(409, 'Minimal harus ada satu Administrator aktif');
+  }
+}
+
 export async function createStaff(data) {
+  const grupuser = parsePeran(data.grupuser);
+  if (grupuser === 'admin') tolakIsianLoketAdmin(data);
   if (typeof data.login !== 'string' || !data.login.trim() || data.login.trim().length > 50) throw new AppError(400, 'Username wajib diisi dan maksimal 50 karakter', { field: 'login' });
   if (!/^[A-Za-z0-9._-]+$/.test(data.login.trim())) throw new AppError(400, 'Username hanya huruf, angka, titik, garis bawah, dan tanda hubung (tanpa spasi)', { field: 'login' });
   if (typeof data.namalengkap !== 'string' || !data.namalengkap.trim() || data.namalengkap.trim().length > 50) throw new AppError(400, 'Nama lengkap wajib diisi dan maksimal 50 karakter', { field: 'namalengkap' });
   if (typeof data.password !== 'string' || data.password.length < 8) throw new AppError(400, 'Password minimal 8 karakter', { field: 'password' });
   if (data.password.length > 72) throw new AppError(400, 'Password maksimal 72 karakter', { field: 'password' });
-  const poli = await validateAssignedPoli(data.poli ?? null);
+  const poli = grupuser === 'admin' ? null : await validateAssignedPoli(data.poli ?? null);
   const nip = parseOptionalNip(data.nip);
-  const loket = parseOptionalLoket(data.loket);
+  const loket = grupuser === 'admin' ? undefined : parseOptionalLoket(data.loket);
   const aktif = parseOptionalAktif(data.aktif);
   await pastikanUnik({ login: data.login.trim(), nip });
   const password = await hashPassword(data.password);
@@ -166,7 +195,7 @@ export async function createStaff(data) {
       password,
       namalengkap: data.namalengkap.trim(),
       poli,
-      grupuser: 'petugas',
+      grupuser,
       token: null,
       ...(nip !== undefined ? { nip } : {}),
       ...(loket !== undefined ? { loket } : {}),
@@ -177,10 +206,15 @@ export async function createStaff(data) {
   return user;
 }
 
-export async function updateStaff(login, data) {
+export async function updateStaff(login, data, actorLogin = null) {
   const existing = await prisma.user.findUnique({ where: { login } });
-  if (!existing) throw new AppError(404, 'Akun petugas tidak ditemukan');
-  if (existing.grupuser !== 'petugas') throw new AppError(403, 'Hanya akun petugas yang dapat diperbarui melalui endpoint ini');
+  if (!existing || !PERAN_AKUN.includes(existing.grupuser)) throw new AppError(404, 'Akun tidak ditemukan');
+  const admin = existing.grupuser === 'admin';
+  const sendiri = actorLogin !== null && login === actorLogin;
+  if (data.grupuser !== undefined && data.grupuser !== existing.grupuser) {
+    throw new AppError(400, 'Peran akun tidak bisa diubah; buat akun baru dengan peran yang diinginkan', { field: 'grupuser' });
+  }
+  if (admin) tolakIsianLoketAdmin(data);
 
   const update = {};
   if (data.namalengkap !== undefined) {
@@ -188,24 +222,32 @@ export async function updateStaff(login, data) {
     if (data.namalengkap.trim().length > 50) throw new AppError(400, 'namalengkap maksimal 50 karakter');
     update.namalengkap = data.namalengkap.trim();
   }
-  if (data.poli !== undefined) update.poli = await validateAssignedPoli(data.poli);
+  if (data.poli !== undefined && !admin) update.poli = await validateAssignedPoli(data.poli);
   if (data.nip !== undefined) {
     update.nip = parseOptionalNip(data.nip);
     await pastikanUnik({ nip: update.nip }, login);
   }
-  if (data.loket !== undefined) update.loket = parseOptionalLoket(data.loket);
+  if (data.loket !== undefined && !admin) update.loket = parseOptionalLoket(data.loket);
   if (data.aktif !== undefined) {
     update.aktif = parseOptionalAktif(data.aktif);
+    if (update.aktif === 0 && sendiri) throw new AppError(409, 'Anda tidak dapat menonaktifkan akun yang sedang digunakan');
     if (update.aktif === 0) update.token = null;
   }
   if (data.password !== undefined && data.password !== '') {
     if (typeof data.password !== 'string' || data.password.length < 8) throw new AppError(400, 'Password baru minimal 8 karakter', { field: 'password' });
     if (data.password.length > 72) throw new AppError(400, 'Password maksimal 72 karakter', { field: 'password' });
     update.password = await hashPassword(data.password);
-    update.token = null; // revoke any existing session when credentials change
+    // Sesi akun itu diakhiri saat password diganti, kecuali Admin yang mengganti password-nya sendiri.
+    if (!sendiri) update.token = null;
   }
   if (Object.keys(update).length === 0) throw new AppError(400, 'Tidak ada field yang diperbarui');
 
+  if (admin && update.aktif === 0 && existing.aktif === 1) {
+    return prisma.$transaction(async (tx) => {
+      await pastikanAdminTersisa(tx, login);
+      return tx.user.update({ where: { login }, data: update, select: STAFF_SELECT });
+    });
+  }
   return prisma.user.update({
     where: { login }, data: update,
     select: STAFF_SELECT
@@ -215,8 +257,14 @@ export async function updateStaff(login, data) {
 export async function deleteStaff(login, actorLogin) {
   if (login === actorLogin) throw new AppError(409, 'Admin tidak dapat menghapus akun yang sedang digunakan');
   const existing = await prisma.user.findUnique({ where: { login }, select: { grupuser: true } });
-  if (!existing) throw new AppError(404, 'Akun petugas tidak ditemukan');
-  if (existing.grupuser !== 'petugas') throw new AppError(403, 'Endpoint ini hanya dapat menghapus akun petugas');
+  if (!existing || !PERAN_AKUN.includes(existing.grupuser)) throw new AppError(404, 'Akun tidak ditemukan');
+  if (existing.grupuser === 'admin') {
+    await prisma.$transaction(async (tx) => {
+      await pastikanAdminTersisa(tx, login);
+      await tx.user.delete({ where: { login } });
+    });
+    return { message: 'Akun Administrator berhasil dihapus' };
+  }
   // Riwayat pelayanan (petugas di tiap antrian) dipakai Rekap: akun yang pernah melayani cukup dinonaktifkan.
   const layanan = await prisma.pendaftaran.count({ where: { petugas: login } });
   if (layanan > 0) {

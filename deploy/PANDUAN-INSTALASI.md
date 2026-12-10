@@ -131,7 +131,7 @@ pnpm admin:create admin "PasswordAdminKuat" "Administrator RS"
 ```
 
 - `pnpm db:objects` gagal dengan error 1419 → jalankan `SET PERSIST log_bin_trust_function_creators = 1;` (langkah 4.1), atau jalankan sekali dengan akun root: `DATABASE_URL="mysql://root:...@localhost:3306/rs_ummu_hani" pnpm db:objects`. Sistem tetap berjalan tanpa trigger karena Backend juga mencatat waktu antrian.
-- Akun Admin hanya dibuat lewat `pnpm admin:create`. Akun Petugas Loket, poli, dokter, dan jadwal praktik dibuat Admin dari menu **Manajemen Pegawai** dan **Manajemen Poli**.
+- `pnpm admin:create` cukup dipakai sekali untuk **Admin pertama**. Setelah itu Admin bisa menambah Administrator lain dan akun Petugas Loket dari menu **Manajemen Pegawai** (pilih peran saat menambah akun), serta poli, dokter, dan jadwal praktik dari menu **Manajemen Poli**.
 - Untuk **demo** (bukan server RS), `SEED_SAMPLE_POLI=true` + `pnpm db:seed` mengisi 6 poli, 6 dokter + jadwal, 5 pasien fiktif, dan akun petugas contoh.
 
 ## 6. Frontend

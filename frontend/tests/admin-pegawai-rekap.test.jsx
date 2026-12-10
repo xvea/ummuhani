@@ -36,6 +36,7 @@ beforeEach(() => {
     { login: 'admin', namalengkap: 'Administrator', grupuser: 'admin', aktif: 1, nip: null, loket: null, terakhir_login: new Date().toISOString(), jumlah_layanan: 0 },
     { login: 'siti.loket1', namalengkap: 'Siti Rahmawati, A.Md.RMIK', grupuser: 'petugas', aktif: 1, nip: '1994', loket: 1, terakhir_login: null, jumlah_layanan: 12 },
     { login: 'rina.loket4', namalengkap: 'Rina Marlina', grupuser: 'petugas', aktif: 0, nip: null, loket: null, terakhir_login: null, jumlah_layanan: 0 },
+    { login: 'dina.admin', namalengkap: 'Dina Lestari', grupuser: 'admin', aktif: 1, nip: null, loket: null, terakhir_login: null, jumlah_layanan: 0 },
   ]
   rekap = {
     filters: { tanggal: HARI_INI, tanggal_mulai: HARI_INI, tanggal_selesai: HARI_INI, poli: null, status: null },
@@ -72,13 +73,14 @@ describe('Manajemen Pegawai (FR-07)', () => {
     pathname = '/dashboard/admin/pegawai'
   })
 
-  it('kartu ringkasan dan tabel akun; akun Admin tanpa aksi, akun sendiri ditandai', async () => {
+  it('kartu ringkasan dan tabel akun; akun sendiri hanya bisa diubah dan ditandai', async () => {
     buka(ManajemenPegawaiPage)
     await waitFor(() => expect(baris('siti.loket1')).toBeTruthy())
     expect(document.querySelector('[data-kartu="TOTAL AKUN PETUGAS"]').textContent).toContain('2')
     expect(document.querySelector('[data-kartu="PETUGAS NONAKTIF"]').textContent).toContain('1')
     expect(baris('admin').textContent).toContain('Akun Anda')
-    expect(within(baris('admin')).queryByRole('button')).toBeNull()
+    expect(within(baris('admin')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah'])
+    expect(document.body.textContent).not.toContain('Dikelola di server')
     expect(baris('rina.loket4').textContent).toContain('Belum ditugaskan')
     expect(document.body.textContent).not.toMatch(/SHA-256|Audit Trail|IT Center|SIMRS|192\.168/)
   })
@@ -96,8 +98,9 @@ describe('Manajemen Pegawai (FR-07)', () => {
     api.post.mockRejectedValueOnce({ response: { status: 409, data: { message: 'Username siti.loket1 sudah dipakai', details: { field: 'login' } } } })
     buka(ManajemenPegawaiPage)
     await waitFor(() => expect(baris('siti.loket1')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: '+ Tambah Petugas Baru' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ Tambah Akun Baru' }))
     const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('radio', { name: /Petugas Loket/ }).checked).toBe(true)
     fireEvent.change(within(dialog).getByLabelText(/Username/), { target: { value: 'siti loket' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah Petugas' }))
     expect(within(dialog).getByText('Nama lengkap wajib diisi')).toBeTruthy()
@@ -109,7 +112,44 @@ describe('Manajemen Pegawai (FR-07)', () => {
     fireEvent.change(within(dialog).getByLabelText(/Nomor Loket/), { target: { value: '0a5' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah Petugas' }))
     expect(await within(dialog).findAllByText('Username siti.loket1 sudah dipakai')).toHaveLength(2)
-    expect(api.post).toHaveBeenCalledWith('/admin/users', { login: 'siti.loket1', namalengkap: 'Siti Dua', nip: null, loket: 5, aktif: 1, password: 'Rahasia123' })
+    expect(api.post).toHaveBeenCalledWith('/admin/users', { login: 'siti.loket1', grupuser: 'petugas', namalengkap: 'Siti Dua', nip: null, loket: 5, aktif: 1, password: 'Rahasia123' })
+  })
+
+  it('tambah Administrator: pilih peran Administrator, tanpa nomor loket', async () => {
+    api.post.mockResolvedValueOnce({ data: { data: { login: 'andi.admin', namalengkap: 'Andi', grupuser: 'admin' } } })
+    buka(ManajemenPegawaiPage)
+    await waitFor(() => expect(baris('siti.loket1')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: '+ Tambah Akun Baru' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Nomor Loket/), { target: { value: '3' } })
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Administrator/ }))
+    expect(within(dialog).queryByLabelText(/Nomor Loket/)).toBeNull()
+    expect(within(dialog).getByText(/tidak memakai nomor loket/)).toBeTruthy()
+    fireEvent.change(within(dialog).getByLabelText(/Nama Lengkap/), { target: { value: 'Andi' } })
+    fireEvent.change(within(dialog).getByLabelText(/Username/), { target: { value: 'andi.admin' } })
+    fireEvent.change(within(dialog).getByLabelText(/^Password/), { target: { value: 'Rahasia123' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah Administrator' }))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/admin/users', { login: 'andi.admin', grupuser: 'admin', namalengkap: 'Andi', nip: null, loket: null, aktif: 1, password: 'Rahasia123' }),
+    )
+    expect(await screen.findByText('Administrator ditambahkan')).toBeTruthy()
+  })
+
+  it('akun Administrator lain bisa diubah, dinonaktifkan, dan dihapus; akun sendiri tanpa pilihan nonaktif', async () => {
+    buka(ManajemenPegawaiPage)
+    await waitFor(() => expect(baris('dina.admin')).toBeTruthy())
+    expect(within(baris('dina.admin')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah', 'Nonaktifkan', 'Hapus'])
+    fireEvent.click(within(baris('dina.admin')).getByRole('button', { name: 'Nonaktifkan' }))
+    expect(within(screen.getByRole('dialog')).getByText('Nonaktifkan akun Administrator?')).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Batal' }))
+    fireEvent.click(within(baris('dina.admin')).getByRole('button', { name: 'Ubah' }))
+    expect(within(screen.getByRole('dialog')).queryByLabelText(/Nomor Loket/)).toBeNull()
+    expect(within(screen.getByRole('dialog')).queryByRole('radio')).toBeNull()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Batal' }))
+    fireEvent.click(within(baris('admin')).getByRole('button', { name: 'Ubah' }))
+    const sendiri = screen.getByRole('dialog')
+    expect(within(sendiri).queryByText('Akun aktif')).toBeNull()
+    expect(within(sendiri).getByText(/akun yang sedang Anda pakai/)).toBeTruthy()
   })
 
   it('ubah akun: password kosong tidak dikirim; nonaktifkan lewat konfirmasi', async () => {

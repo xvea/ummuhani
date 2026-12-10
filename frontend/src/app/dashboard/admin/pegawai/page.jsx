@@ -10,15 +10,15 @@ import TabelAkun from '@/components/dashboard/admin/manajemen-pegawai/TabelAkun'
 import api, { sesiBerakhir } from '@/lib/api'
 import { eksporTabel } from '@/lib/ekspor'
 import { tanggalJakarta } from '@/lib/manajemen-antrian'
-import { AKUN_KOSONG, bodyAkun, isianDariAkun, KOLOM_EKSPOR_AKUN, periksaAkun, ringkasanAkun, saringAkun } from '@/lib/manajemen-pegawai'
+import { AKUN_KOSONG, bodyAkun, isianDariAkun, KOLOM_EKSPOR_AKUN, labelPeran, periksaAkun, ringkasanAkun, saringAkun } from '@/lib/manajemen-pegawai'
 import { galatDariBackend } from '@/lib/manajemen-poli'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 const PER_HALAMAN = 10
 
 // Manajemen Pegawai & Petugas Loket (FR-07, AD #10): tambah, ubah (nama, NIP, loket, ganti password), aktif/nonaktif,
-// hapus akun petugas. Akun Admin hanya ditampilkan. Admin tidak bisa menghapus akunnya sendiri; petugas yang pernah
-// melayani antrian cukup dinonaktifkan agar riwayat Rekap tetap lengkap.
+// hapus akun Petugas Loket dan Administrator. Admin tidak bisa menonaktifkan/menghapus akunnya sendiri dan minimal satu
+// Administrator aktif selalu tersisa; petugas yang pernah melayani antrian cukup dinonaktifkan agar Rekap tetap lengkap.
 export default function ManajemenPegawaiPage() {
   const { user } = useSesi()
   const [akun, setAkun] = useState(null)
@@ -101,9 +101,16 @@ export default function ManajemenPegawaiPage() {
         : await api.put(`/admin/users/${encodeURIComponent(isian.login)}`, bodyAkun(isian, { baru: false }))
       setModal(null)
       const a = res.data?.data
+      const sendiri = isian.login === user?.login
       beriPesan(
-        baru ? 'Petugas ditambahkan' : 'Akun diperbarui',
-        baru ? `${a?.namalengkap} bisa login dengan username ${a?.login}.` : isian.password ? 'Password diganti; petugas perlu login ulang.' : `${a?.namalengkap} diperbarui.`
+        baru ? `${labelPeran(a?.grupuser)} ditambahkan` : 'Akun diperbarui',
+        baru
+          ? `${a?.namalengkap} bisa login sebagai ${labelPeran(a?.grupuser)} dengan username ${a?.login}.`
+          : isian.password
+            ? sendiri
+              ? 'Password Anda diganti. Pakai password baru saat login berikutnya.'
+              : `Password ${a?.namalengkap} diganti; akun itu perlu login ulang.`
+            : `${a?.namalengkap} diperbarui.`
       )
       await muatData()
     } catch (err) {
@@ -178,7 +185,7 @@ export default function ManajemenPegawaiPage() {
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">Manajemen Pegawai &amp; Petugas Loket</h1>
           <p className="mt-1 max-w-2xl text-sm font-medium text-slate-600">
-            Kelola akun petugas loket pendaftaran: data diri, nomor loket, password, dan status aktif.
+            Kelola akun Petugas Loket dan Administrator: data diri, nomor loket, password, dan status aktif.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -196,7 +203,7 @@ export default function ManajemenPegawaiPage() {
             disabled={!akun}
             className="interaksi-rs rounded-xl bg-[#0D631B] px-5 py-2.5 text-sm font-extrabold text-white shadow-[0_3px_0_rgba(6,61,16,0.45)] hover:bg-[#094a14] disabled:opacity-50"
           >
-            + Tambah Petugas Baru
+            + Tambah Akun Baru
           </button>
         </div>
       </div>
@@ -291,6 +298,7 @@ export default function ManajemenPegawaiPage() {
           galat={modal.galat}
           galatUmum={modal.galatUmum}
           baru={modal.baru}
+          sendiri={!modal.baru && modal.isian.login === user?.login}
           menyimpan={modal.menyimpan}
           onUbah={ubahIsian}
           onSimpan={simpan}
@@ -298,12 +306,19 @@ export default function ManajemenPegawaiPage() {
         />
       )}
       {konfirmasi?.jenis === 'nonaktif' && (
-        <DialogKonfirmasi judul="Nonaktifkan akun petugas?" labelYa="Ya, Nonaktifkan" bahaya={false} memproses={proses} onYa={konfirmasiYa} onBatal={() => setKonfirmasi(null)}>
-          <strong>{konfirmasi.akun.namalengkap}</strong> tidak bisa login, dan sesi yang sedang dipakai di loket langsung berakhir. Akun bisa diaktifkan lagi kapan saja.
+        <DialogKonfirmasi
+          judul={`Nonaktifkan akun ${konfirmasi.akun.grupuser === 'admin' ? 'Administrator' : 'petugas'}?`}
+          labelYa="Ya, Nonaktifkan"
+          bahaya={false}
+          memproses={proses}
+          onYa={konfirmasiYa}
+          onBatal={() => setKonfirmasi(null)}
+        >
+          <strong>{konfirmasi.akun.namalengkap}</strong> tidak bisa login, dan sesi yang sedang dipakai{konfirmasi.akun.grupuser === 'admin' ? '' : ' di loket'} langsung berakhir. Akun bisa diaktifkan lagi kapan saja.
         </DialogKonfirmasi>
       )}
       {konfirmasi?.jenis === 'hapus' && (
-        <DialogKonfirmasi judul="Hapus akun petugas?" labelYa="Ya, Hapus Akun" memproses={proses} onYa={konfirmasiYa} onBatal={() => setKonfirmasi(null)}>
+        <DialogKonfirmasi judul={`Hapus akun ${konfirmasi.akun.grupuser === 'admin' ? 'Administrator' : 'petugas'}?`} labelYa="Ya, Hapus Akun" memproses={proses} onYa={konfirmasiYa} onBatal={() => setKonfirmasi(null)}>
           Akun <strong>{konfirmasi.akun.login}</strong> ({konfirmasi.akun.namalengkap}) akan dihapus permanen. Tindakan ini tidak dapat dibatalkan.
         </DialogKonfirmasi>
       )}

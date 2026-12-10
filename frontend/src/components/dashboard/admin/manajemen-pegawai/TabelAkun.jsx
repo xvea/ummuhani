@@ -3,7 +3,8 @@
 import { formatLoket } from '@/components/dashboard/menu'
 import { inisial, tulisanTerakhirLogin } from '@/lib/manajemen-pegawai'
 
-// Tabel akun (Figma Manajemen Pegawai). Akun Admin hanya ditampilkan; aksi hanya untuk petugas loket.
+// Tabel akun (Figma Manajemen Pegawai). Akun yang sedang dipakai hanya bisa diubah (tidak bisa dinonaktifkan/dihapus);
+// petugas yang pernah melayani antrian hanya bisa dinonaktifkan.
 export default function TabelAkun({ akun, loginSaya, sibuk, onUbah, onAktif, onHapus }) {
   if (!akun.length) {
     return (
@@ -32,6 +33,7 @@ export default function TabelAkun({ akun, loginSaya, sibuk, onUbah, onAktif, onH
               const admin = a.grupuser === 'admin'
               const aktif = a.aktif === 1
               const riwayat = Number(a.jumlah_layanan) || 0
+              const sendiri = a.login === loginSaya
               return (
                 <tr key={a.login} data-akun={a.login} className={`baris-rs ${aktif ? '' : 'bg-slate-50/70'}`}>
                   <td className="px-5 py-3.5">
@@ -48,7 +50,7 @@ export default function TabelAkun({ akun, loginSaya, sibuk, onUbah, onAktif, onH
                         <p className="font-black text-slate-800">{a.namalengkap}</p>
                         <p className={`text-xs font-semibold ${admin ? 'text-sky-700' : 'text-slate-500'}`}>
                           {admin ? 'Administrator' : 'Petugas Loket'}
-                          {a.login === loginSaya ? ' · Akun Anda' : ''}
+                          {sendiri ? ' · Akun Anda' : ''}
                         </p>
                       </div>
                     </div>
@@ -75,22 +77,20 @@ export default function TabelAkun({ akun, loginSaya, sibuk, onUbah, onAktif, onH
                     {!admin && <span className="block text-slate-500">{riwayat} antrian dilayani</span>}
                   </td>
                   <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                    {admin ? (
-                      <span className="text-xs font-semibold text-slate-500">Dikelola di server</span>
-                    ) : (
+                    <button
+                      type="button"
+                      onClick={() => onUbah(a)}
+                      className="interaksi-rs rounded-lg border-[1.5px] border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-sky-50"
+                    >
+                      Ubah
+                    </button>
+                    {!sendiri && (
                       <>
-                        <button
-                          type="button"
-                          onClick={() => onUbah(a)}
-                          className="interaksi-rs mr-1.5 rounded-lg border-[1.5px] border-slate-300 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-sky-50"
-                        >
-                          Ubah
-                        </button>
                         <button
                           type="button"
                           disabled={sibuk === a.login}
                           onClick={() => onAktif(a)}
-                          className={`interaksi-rs mr-1.5 rounded-lg border-[1.5px] px-3 py-1.5 text-xs font-extrabold disabled:opacity-60 ${
+                          className={`interaksi-rs ml-1.5 rounded-lg border-[1.5px] px-3 py-1.5 text-xs font-extrabold disabled:opacity-60 ${
                             aktif ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border-emerald-300 bg-emerald-50 text-[#0D631B] hover:bg-emerald-100'
                           }`}
                         >
@@ -101,7 +101,7 @@ export default function TabelAkun({ akun, loginSaya, sibuk, onUbah, onAktif, onH
                           onClick={() => onHapus(a)}
                           disabled={riwayat > 0}
                           title={riwayat > 0 ? `Sudah melayani ${riwayat} antrian; nonaktifkan saja agar riwayat rekap tetap lengkap` : undefined}
-                          className="interaksi-rs rounded-lg border-[1.5px] border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="interaksi-rs ml-1.5 rounded-lg border-[1.5px] border-red-200 bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           Hapus
                         </button>

@@ -1,11 +1,15 @@
-// Manajemen Pegawai (Chat 11, FR-07, AD #10): akun petugas loket dikelola Admin; akun Admin hanya ditampilkan.
+// Manajemen Pegawai (Chat 11, FR-07, AD #10): akun Petugas Loket dan Administrator dikelola Admin.
+// Administrator tidak punya nomor loket; peran akun dipilih saat dibuat dan tidak bisa diubah.
 
 import { formatLoket } from '@/components/dashboard/menu'
 
-export const AKUN_KOSONG = Object.freeze({ login: '', namalengkap: '', nip: '', loket: '', password: '', aktif: true })
+export const AKUN_KOSONG = Object.freeze({ grupuser: 'petugas', login: '', namalengkap: '', nip: '', loket: '', password: '', aktif: true })
+
+export const labelPeran = (grupuser) => (grupuser === 'admin' ? 'Administrator' : 'Petugas Loket')
 
 export function isianDariAkun(akun) {
   return {
+    grupuser: akun.grupuser === 'admin' ? 'admin' : 'petugas',
     login: akun.login,
     namalengkap: akun.namalengkap || '',
     nip: akun.nip || '',
@@ -27,7 +31,7 @@ export function periksaAkun(isian, { baru = true } = {}) {
   if (!isian.namalengkap.trim()) galat.namalengkap = 'Nama lengkap wajib diisi'
   else if (isian.namalengkap.trim().length > 50) galat.namalengkap = 'Nama lengkap maksimal 50 karakter'
   if (isian.nip.trim().length > 30) galat.nip = 'NIP maksimal 30 karakter'
-  if (isian.loket.trim()) {
+  if (isian.grupuser !== 'admin' && isian.loket.trim()) {
     const loket = Number(isian.loket)
     if (!(Number.isInteger(loket) && loket >= 1 && loket <= 99)) galat.loket = 'Nomor loket harus angka 1–99'
   }
@@ -42,10 +46,13 @@ export function bodyAkun(isian, { baru = true } = {}) {
   const body = {
     namalengkap: isian.namalengkap.trim(),
     nip: isian.nip.trim() || null,
-    loket: isian.loket.trim() ? Number(isian.loket) : null,
+    loket: isian.grupuser !== 'admin' && isian.loket.trim() ? Number(isian.loket) : null,
     aktif: isian.aktif ? 1 : 0,
   }
-  if (baru) body.login = isian.login.trim()
+  if (baru) {
+    body.login = isian.login.trim()
+    body.grupuser = isian.grupuser === 'admin' ? 'admin' : 'petugas'
+  }
   if (isian.password) body.password = isian.password
   return body
 }

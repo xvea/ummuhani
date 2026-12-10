@@ -41,7 +41,7 @@ export async function createStaff(req, res) {
 }
 
 export async function updateStaff(req, res) {
-  return ok(res, await service.updateStaff(req.params.login, req.body));
+  return ok(res, await service.updateStaff(req.params.login, req.body, req.user.login));
 }
 
 export async function deleteStaff(req, res) {

@@ -83,7 +83,70 @@ test('ubah petugas: nonaktif → tidak bisa login dan sesi lama berakhir; ganti 
   const nip = await request(app).put('/api/admin/users/budi.loket3').set('Cookie', admin).send({ nip: '111' });
   assert.equal(nip.status, 409);
   assert.equal((await request(app).put('/api/admin/users/siti.loket1').set('Cookie', admin).send({ nip: '111' })).status, 200, 'NIP sendiri boleh');
-  assert.equal((await request(app).put('/api/admin/users/admin').set('Cookie', admin).send({ aktif: 0 })).status, 403);
+  const diriSendiri = await request(app).put('/api/admin/users/admin').set('Cookie', admin).send({ aktif: 0 });
+  assert.equal(diriSendiri.status, 409);
+  assert.match(diriSendiri.body.message, /sedang digunakan/);
+});
+
+test('administrator: admin bisa menambah dan mengelola admin lain, tanpa nomor loket, peran tetap, tidak menonaktifkan diri sendiri', { skip: skipDb }, async () => {
+  const admin = await cookie('admin');
+  const kirim = (body) => request(app).post('/api/admin/users').set('Cookie', admin).send(body);
+  assert.equal((await kirim({ login: 'dina', password: 'Password1', namalengkap: 'Dina', grupuser: 'kepala' })).body.details.field, 'grupuser');
+  const denganLoket = await kirim({ login: 'dina', password: 'Password1', namalengkap: 'Dina', grupuser: 'admin', loket: 2 });
+  assert.equal(denganLoket.status, 400);
+  assert.equal(denganLoket.body.details.field, 'loket');
+  const baru = await kirim({ login: 'dina.admin', password: PASSWORD, namalengkap: 'Dina Admin', grupuser: 'admin', loket: null });
+  assert.equal(baru.status, 201, baru.body.message);
+  assert.equal(baru.body.data.grupuser, 'admin');
+  assert.equal(baru.body.data.loket, null);
+  // Admin baru bisa login sebagai Administrator dan membuka menu Admin
+  const dina = (await masuk('dina.admin', 'admin')).headers['set-cookie'];
+  assert.equal((await request(app).get('/api/admin/users').set('Cookie', dina)).status, 200);
+
+  const peran = await request(app).put('/api/admin/users/dina.admin').set('Cookie', admin).send({ grupuser: 'petugas' });
+  assert.equal(peran.status, 400);
+  assert.equal(peran.body.details.field, 'grupuser');
+  assert.equal((await request(app).put('/api/admin/users/dina.admin').set('Cookie', admin).send({ loket: 3 })).status, 400);
+  const ubah = await request(app).put('/api/admin/users/dina.admin').set('Cookie', admin).send({ namalengkap: 'Dina Lestari', nip: '999', loket: null });
+  assert.equal(ubah.status, 200, ubah.body.message);
+  assert.equal(ubah.body.data.namalengkap, 'Dina Lestari');
+
+  // Admin mengganti password sendiri: sesinya tetap berjalan. Mengganti password admin lain: sesi admin itu berakhir.
+  assert.equal((await request(app).put('/api/admin/users/admin').set('Cookie', admin).send({ password: 'PasswordBaru1' })).status, 200);
+  assert.equal((await request(app).get('/api/auth/me').set('Cookie', admin)).status, 200);
+  assert.equal((await request(app).put('/api/admin/users/dina.admin').set('Cookie', admin).send({ password: 'PasswordDina1' })).status, 200);
+  assert.equal((await request(app).get('/api/auth/me').set('Cookie', dina)).status, 401);
+
+  // Nonaktifkan admin lain: sesinya berakhir dan tidak bisa login; diaktifkan lagi bisa login.
+  assert.equal((await request(app).put('/api/admin/users/dina.admin').set('Cookie', admin).send({ aktif: 0 })).status, 200);
+  assert.equal((await request(app).post('/api/auth/login').send({ login: 'dina.admin', password: 'PasswordDina1', grupuser: 'admin' })).status, 403);
+  assert.equal((await request(app).put('/api/admin/users/dina.admin').set('Cookie', admin).send({ aktif: 1 })).status, 200);
+  assert.equal((await request(app).post('/api/auth/login').send({ login: 'dina.admin', password: 'PasswordDina1', grupuser: 'admin' })).status, 200);
+
+  // Hapus admin lain boleh; hapus diri sendiri tidak.
+  assert.equal((await request(app).delete('/api/admin/users/admin').set('Cookie', admin)).status, 409);
+  assert.equal((await request(app).delete('/api/admin/users/dina.admin').set('Cookie', admin)).status, 200);
+  assert.equal(await prisma.user.count({ where: { login: 'dina.admin' } }), 0);
+
+  // Petugas tetap tidak boleh membuat akun apa pun
+  const petugas = await cookie('siti.loket1');
+  assert.equal((await request(app).post('/api/admin/users').set('Cookie', petugas).send({ login: 'x', password: 'Password1', namalengkap: 'X', grupuser: 'admin' })).status, 403);
+});
+
+test('administrator: dua admin yang saling menonaktifkan bersamaan tetap menyisakan satu admin aktif', { skip: skipDb }, async () => {
+  const password = await hashPassword(PASSWORD);
+  await prisma.user.create({ data: { login: 'admin2', password, grupuser: 'admin', namalengkap: 'Admin Dua' } });
+  const a1 = await cookie('admin');
+  await new Promise((r) => setTimeout(r, 1100)); // dua login di detik yang sama menghasilkan token identik
+  const a2 = await cookie('admin2');
+  const [r1, r2] = await Promise.all([
+    request(app).put('/api/admin/users/admin2').set('Cookie', a1).send({ aktif: 0 }),
+    request(app).put('/api/admin/users/admin').set('Cookie', a2).send({ aktif: 0 })
+  ]);
+  const berhasil = [r1, r2].filter((r) => r.status === 200).length;
+  assert.ok(berhasil <= 1, `hanya satu yang boleh berhasil: ${r1.status} ${r2.status}`);
+  assert.ok([r1, r2].every((r) => [200, 401, 409].includes(r.status)), `${r1.status} ${r2.status}`);
+  assert.equal(await prisma.user.count({ where: { grupuser: 'admin', aktif: 1 } }) >= 1, true);
 });
 
 test('hapus petugas: admin tidak bisa menghapus akunnya sendiri; petugas yang pernah melayani hanya bisa dinonaktifkan', { skip: skipDb }, async () => {
