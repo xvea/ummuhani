@@ -22,9 +22,9 @@ Agar menyala sendiri saat komputer dinyalakan, tekan `Win + R`, ketik `shell:sta
 1. Pasang driver printer thermal dari pabrikannya.
 2. *Settings → Bluetooth & devices → Printers & scanners*: matikan **"Let Windows manage my default printer"**, pilih printer 58 mm → **Set as default**.
 3. *Printing preferences* printer 58 mm: pilih ukuran kertas gulungan 58 mm (nama di driver biasanya "58mm", "58(48) x 210mm", atau "Roll Paper 58 x 297 mm"). Bila ada pilihan potong kertas otomatis (*cutter*), aktifkan "potong setelah dokumen".
-4. **Atur sekali lewat jendela cetak.** Jalankan Chrome dengan profil Kiosk tetapi tanpa mode kiosk, agar jendela cetak muncul:
+4. **Atur sekali lewat jendela cetak.** Jalankan Chrome dengan profil Kiosk tetapi tanpa mode kiosk, agar jendela cetak muncul. Tekan `Win + R`, lalu ketik:
    ```bat
-   "C:\Program Files\Google\Chrome\Application\chrome.exe" --user-data-dir="%LOCALAPPDATA%\AntrianRS\chrome-kiosk" https://192.168.1.10/kiosk
+   chrome --user-data-dir="%LOCALAPPDATA%\AntrianRS\chrome-kiosk" https://192.168.1.10/kiosk
    ```
    Ambil satu tiket. Di jendela cetak pilih printer 58 mm, **More settings → Margins: None**, **hilangkan centang Headers and footers**, lalu Print. Chrome mengingat pilihan ini, dan `--kiosk-printing` memakainya untuk tiket berikutnya.
 5. Tutup Chrome, lalu jalankan `kiosk.bat`. Tiket berikutnya langsung tercetak.
@@ -47,7 +47,7 @@ Keluar dari mode kiosk: sambungkan keyboard, lalu tekan **Alt+F4**.
 3. Uji: jalankan `display-tv.bat`, lalu minta petugas memanggil satu nomor. Nomor harus tampil dan terdengar "Nomor antrian A, kosong, kosong, satu, silakan menuju Loket satu".
 4. Bila nomor tampil tetapi tidak terdengar, cek `pm2 logs antrian-backend` di server dan cari baris `display.audio.error`:
    - `TTS_BLOCKED` berarti pintasan tidak memakai `--autoplay-policy=no-user-gesture-required`, atau layar perlu disentuh sekali ("Aktifkan Audio").
-   - `TTS_VOICE_FALLBACK` atau `TTS_PLAYBACK_ERROR` berarti suara Bahasa Indonesia belum bisa dipakai Chrome. Pasang ulang langkah 1. Bila masih tidak terdengar, ganti program di `display-tv.bat` menjadi Microsoft Edge (`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`, pilihan lain sama), karena Edge memakai suara yang dipasang lewat Settings Windows.
+   - `TTS_VOICE_FALLBACK` atau `TTS_PLAYBACK_ERROR` berarti suara Bahasa Indonesia belum bisa dipakai Chrome. Pasang ulang langkah 1. Bila masih tidak terdengar, ganti baris `set CHROME=chrome` di `display-tv.bat` menjadi `set CHROME=msedge` (Microsoft Edge, pilihan lain sama), karena Edge memakai suara yang dipasang lewat Settings Windows.
 
 Matikan *screen saver* dan *sleep* di TV/komputer TV (*Settings → System → Power → Screen and sleep: Never*).
 
