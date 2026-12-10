@@ -6,6 +6,7 @@ import {
   normalizeJenisAntrian, kuotaHariIni, aturanLewati
 } from '../src/utils/aturan-antrian.js';
 import { AppError } from '../src/utils/http.js';
+import { mendukungSkipLocked } from '../src/utils/versi-database.js';
 import { taskFieldFor, TASK } from '../src/services/task-antrian.service.js';
 
 test('nomor tiket memakai huruf antrian poli dan 3 digit (A-033)', () => {
@@ -131,4 +132,16 @@ test('TaskAntrian maps task number to database field and rejects invalid tasks',
   assert.deepEqual({ ...TASK }, { TIKET_DIAMBIL: 1, DIPANGGIL: 2, SELESAI_DI_LOKET: 3 });
   assert.equal(taskFieldFor('7'), 'task7');
   assert.throws(() => taskFieldFor(8), (error) => error instanceof AppError && error.status === 400);
+});
+
+test('SKIP LOCKED hanya dipakai di MySQL 8 ke atas dan MariaDB 10.6 ke atas', () => {
+  assert.equal(mendukungSkipLocked('8.0.40'), true);
+  assert.equal(mendukungSkipLocked('8.4.3'), true);
+  assert.equal(mendukungSkipLocked('5.7.44-log'), false);
+  assert.equal(mendukungSkipLocked('10.4.32-MariaDB'), false);
+  assert.equal(mendukungSkipLocked('5.5.5-10.4.32-MariaDB'), false);
+  assert.equal(mendukungSkipLocked('10.6.18-MariaDB-log'), true);
+  assert.equal(mendukungSkipLocked('11.4.2-MariaDB'), true);
+  assert.equal(mendukungSkipLocked(''), false);
+  assert.equal(mendukungSkipLocked(undefined), false);
 });

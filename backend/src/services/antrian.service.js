@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/http.js';
 import { dateFromQuery, todayDate, jakartaDateString, prismaDate } from '../utils/date.js';
@@ -5,6 +6,7 @@ import { QUEUE_STATUS, makeTicket, makeKodebooking, assertQueueStatus, isQueueSt
 import { catatTask, TASK } from './task-antrian.service.js';
 import { dokterHadir } from '../utils/kehadiran-dokter.js';
 import { jadwalHariIni, kuotaPoli } from './kiosk.service.js';
+import { mendukungSkipLocked } from '../utils/versi-database.js';
 
 export { QUEUE_STATUS, makeTicket };
 
@@ -240,6 +242,15 @@ async function kembalikanNomorDilewati(tx, date) {
   return kembali;
 }
 
+// Deadlock (1213) atau tunggu kunci terlalu lama (1205) dari perintah SQL langsung dilaporkan Prisma sebagai P2010,
+// sedangkan dari perintah Prisma biasa sebagai P2034. Keduanya aman diulang.
+function konflikTransaksi(error) {
+  if (error?.code === 'P2034') return true;
+  if (error?.code !== 'P2010') return false;
+  const kode = String(error.meta?.code ?? '');
+  return kode === '1213' || kode === '1205' || /\b(1213|1205)\b/.test(String(error.message ?? ''));
+}
+
 // Menjalankan panggilan di dalam transaksi; konflik/deadlock dari database diulang dengan jeda singkat.
 async function jalankanPanggilan(langkah) {
   for (let attempt = 0; ; attempt += 1) {
@@ -249,8 +260,8 @@ async function jalankanPanggilan(langkah) {
       const nomorKembali = await Promise.all(kembali.map((tiketreg) => fetchQueue(tiketreg, row.tanggalberobat)));
       return { queue, actionType: 'call', kembali: nomorKembali };
     } catch (error) {
-      if (error.code === 'P2034' && attempt < 3) {
-        await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
+      if (konflikTransaksi(error) && attempt < 5) {
+        await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1) + Math.floor(Math.random() * 50)));
         continue;
       }
       throw error;
@@ -259,6 +270,21 @@ async function jalankanPanggilan(langkah) {
 }
 
 const kolomPanggil = { noindex: true, tiketreg: true, kodebooking: true, tanggalberobat: true, status_pendaftaran: true, jumlah_lewati: true };
+
+// Versi database dibaca sekali; server lama tanpa SKIP LOCKED memakai FOR UPDATE biasa (lihat utils/versi-database.js).
+let skipLockedDidukung = null;
+async function kunciKandidat() {
+  if (skipLockedDidukung === null) {
+    const [baris] = await prisma.$queryRaw`SELECT VERSION() AS versi`;
+    skipLockedDidukung = mendukungSkipLocked(baris?.versi);
+  }
+  return Prisma.raw(skipLockedDidukung ? 'FOR UPDATE SKIP LOCKED' : 'FOR UPDATE');
+}
+
+// Hanya untuk pengujian: memaksa pilihan penguncian tanpa mengganti server database.
+export function aturSkipLocked(nilai) {
+  skipLockedDidukung = nilai;
+}
 
 // Panggil Berikutnya (AD #3): tiket menunggu yang diambil paling awal dari semua poli.
 // `poliCode` opsional, hanya dipakai bila petugas sengaja memfilter satu poli.
@@ -273,10 +299,12 @@ export async function callNext({ poliCode = null, user }) {
   return jalankanPanggilan(async (tx) => {
     await pastikanLoketKosong(tx, user, date);
     // SKIP LOCKED: tiket yang sedang diambil loket lain dilewati, jadi beberapa loket yang menekan
-    // bersamaan langsung mendapat tiket berbeda tanpa saling menunggu atau gagal.
+    // bersamaan langsung mendapat tiket berbeda tanpa saling menunggu atau gagal. Di database lama
+    // FOR UPDATE biasa: loket kedua menunggu sebentar lalu mendapat nomor berikutnya.
+    const kunci = await kunciKandidat();
     const kandidat = poli
-      ? await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' AND poli = ${poli} ORDER BY noindex ASC LIMIT 1 FOR UPDATE SKIP LOCKED`
-      : await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' ORDER BY noindex ASC LIMIT 1 FOR UPDATE SKIP LOCKED`;
+      ? await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' AND poli = ${poli} ORDER BY noindex ASC LIMIT 1 ${kunci}`
+      : await tx.$queryRaw`SELECT noindex FROM Pendaftaran WHERE tanggalberobat = ${tanggal} AND status_pendaftaran = 'waiting' ORDER BY noindex ASC LIMIT 1 ${kunci}`;
     if (!kandidat.length) {
       const dilewati = await tx.pendaftaran.count({ where: { tanggalberobat: date, status_pendaftaran: QUEUE_STATUS.SKIPPED } });
       throw new AppError(404, 'Tidak ada antrian menunggu', { code: 'QUEUE_EMPTY', dilewati });

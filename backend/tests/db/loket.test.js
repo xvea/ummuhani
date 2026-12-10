@@ -2,7 +2,7 @@ import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { skipDb, resetDatabase, buatPoli, buatPetugas, prisma } from '../helpers/database.js';
-import { createQueue, callNext, recall, skip, finish, listQueues } from '../../src/services/antrian.service.js';
+import { createQueue, callNext, recall, skip, finish, listQueues, aturSkipLocked } from '../../src/services/antrian.service.js';
 import { createApp } from '../../src/app.js';
 import { hashPassword } from '../../src/utils/password.js';
 
@@ -81,6 +81,28 @@ test('dua loket menekan Panggil bersamaan tidak mendapat nomor yang sama', { ski
   const loket = hasil.map((item) => item.value.queue.loket);
   assert.equal(new Set(loket).size, 6);
   assert.equal(await prisma.pendaftaran.count({ where: { status_pendaftaran: 'called' } }), 6);
+});
+
+test('database lama tanpa SKIP LOCKED (MariaDB 10.4 bawaan XAMPP): Panggil tetap berjalan dan loket bersamaan mendapat nomor berbeda', { skip: skipDb }, async () => {
+  aturSkipLocked(false);
+  try {
+    const lain = Array.from({ length: 4 }, (_, i) => ({ login: `loket.${i + 3}`, grupuser: 'petugas', loket: i + 3 }));
+    for (const user of lain) await buatPetugas({ login: user.login, namalengkap: user.login, loket: user.loket });
+    for (let i = 0; i < 7; i += 1) await createQueue({ poliCode: i % 2 ? 'ANAK' : 'UMUM' });
+
+    const hasil = await Promise.allSettled([siti, dewi, ...lain].map((user) => callNext({ user })));
+    const gagal = hasil.filter((item) => item.status === 'rejected');
+    assert.equal(gagal.length, 0, gagal.map((item) => item.reason?.message).join('; '));
+    const nomor = hasil.map((item) => item.value.queue.tiketreg);
+    assert.equal(new Set(nomor).size, 6, `nomor ganda: ${nomor.join(', ')}`);
+
+    await finish(hasil[0].value.queue.tiketreg, siti);
+    const { queue } = await callNext({ user: siti, poliCode: 'UMUM' });
+    assert.equal(queue.status_pendaftaran, 'called');
+    assert.equal(await prisma.pendaftaran.count({ where: { status_pendaftaran: 'waiting' } }), 0);
+  } finally {
+    aturSkipLocked(null);
+  }
 });
 
 test('sisa satu tiket diperebutkan dua loket: satu mendapat tiket, satu diberi tahu antrean kosong', { skip: skipDb }, async () => {
